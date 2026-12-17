@@ -1,0 +1,15 @@
+.aws-sam/
+samconfig.toml
+.env
+.env.*
+*accessKeys*
+*.pem
+*.csv
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+dist/
+.DS_Store
+Thumbs.db

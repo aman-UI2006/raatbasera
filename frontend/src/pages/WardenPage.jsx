@@ -124,7 +124,16 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
 }
 
 export default function WardenPage() {
-  const { authMode, isWarden, signInDemo, user } = useAuth();
+  const {
+    authMode,
+    isWarden,
+    signInDemo,
+    user,
+    isLiveUnlinked,
+    isSimulationMode,
+    enterSimulationMode,
+    exitSimulationMode,
+  } = useAuth();
   const [selectedShelterId, setSelectedShelterId] = useState("SH-01");
   const [switching, setSwitching] = useState(false);
   const [rbacResult, setRbacResult] = useState(null);
@@ -138,7 +147,7 @@ export default function WardenPage() {
   const fetchShelters = useCallback(() => getShelters({ note: "Warden shelter status" }), []);
   const { data: sheltersData, refreshNow: refreshShelters } = usePolling(fetchShelters, {
     intervalMs: 10000,
-    enabled: isWarden,
+    enabled: isWarden && !isLiveUnlinked,
   });
 
   const fetchHolds = useCallback(
@@ -152,7 +161,7 @@ export default function WardenPage() {
     refreshNow: refreshHolds,
   } = usePolling(fetchHolds, {
     intervalMs: 4000,
-    enabled: isWarden && Boolean(selectedShelterId),
+    enabled: isWarden && !isLiveUnlinked && Boolean(selectedShelterId),
   });
 
   const fetchBeds = useCallback(
@@ -161,7 +170,7 @@ export default function WardenPage() {
   );
   const { data: bedsData, refreshNow: refreshBeds } = usePolling(fetchBeds, {
     intervalMs: 4000,
-    enabled: isWarden && Boolean(selectedShelterId),
+    enabled: isWarden && !isLiveUnlinked && Boolean(selectedShelterId),
   });
 
   useEffect(() => {
@@ -261,6 +270,33 @@ export default function WardenPage() {
     );
   }
 
+  if (isLiveUnlinked) {
+    return (
+      <Card
+        title="Warden Operations Console — Unlinked Mode"
+        subtitle="No official municipal shelter feeds are linked to your account yet"
+        actions={
+          <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/warden" }}>
+            Back to Map
+          </Link>
+        }
+      >
+        <Banner
+          tone="warning"
+          title="Prototype Notice — Unlinked Account"
+          action={
+            <Button size="sm" variant="primary" onClick={enterSimulationMode}>
+              Switch to Simulation Mode
+            </Button>
+          }
+        >
+          No official Rain Baseras or municipal shelter feeds are linked to your account yet. Switch
+          to <strong>Simulation Mode</strong> to manage seeded reference fixtures (SH-01..SH-06).
+        </Banner>
+      </Card>
+    );
+  }
+
   const shelters = sheltersData?.shelters || [];
   const activeShelter = shelters.find((s) => s.shelter_id === selectedShelterId) || null;
   const holds = holdsData?.holds || [];
@@ -286,6 +322,19 @@ export default function WardenPage() {
 
   return (
     <>
+      {authMode === "real" && isSimulationMode && (
+        <Banner
+          tone="warning"
+          title="SIMULATION — Seeded Reference Fixtures Only"
+          action={
+            <Button size="sm" onClick={exitSimulationMode}>
+              Exit Simulation
+            </Button>
+          }
+        >
+          Managing seeded reference shelters (SH-01..SH-06) — not live official municipal data.
+        </Banner>
+      )}
       <Card
         title="Warden Operations Console"
         subtitle="Confirm 2-hour shelter capacity heartbeat and verify arriving patrol vans"

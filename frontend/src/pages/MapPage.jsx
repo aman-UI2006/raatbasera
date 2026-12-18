@@ -12,6 +12,7 @@ import {
   DELHI_NCR_PRESETS,
   DISPATCH_FILTERS,
   GPS_STALE_AFTER_SEC,
+  NEUTRAL_FALLBACK_CENTER,
   TILE_ATTRIBUTION,
   TILE_URL,
   isWithinDelhiNcr,
@@ -19,6 +20,7 @@ import {
   rankSheltersForDispatch,
 } from "../config/mapConfig.js";
 import { SHELTER_STATUS_MAP, formatHeartbeatAge } from "../config/statusMap.js";
+import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
 
 function escapeHtml(value) {
@@ -36,17 +38,39 @@ function formatTimeFromEpoch(epochSec) {
 
 export default function MapPage() {
   const navigate = useNavigate();
-  const [selectedPreset, setSelectedPreset] = useState(DELHI_NCR_PRESETS[0].id);
-  const [originMode, setOriginMode] = useState("landmark_preset");
-  const [origin, setOrigin] = useState({
-    lat: DELHI_NCR_PRESETS[0].lat,
-    lng: DELHI_NCR_PRESETS[0].lng,
-    label: DELHI_NCR_PRESETS[0].label,
-    accuracyMeters: null,
-    capturedAt: null,
-  });
+  const {
+    authMode,
+    isLiveUnlinked,
+    isSimulationMode,
+    enterSimulationMode,
+    exitSimulationMode,
+  } = useAuth();
 
-  const [geoState, setGeoState] = useState("idle");
+  const [selectedPreset, setSelectedPreset] = useState(() =>
+    isLiveUnlinked ? "" : DELHI_NCR_PRESETS[0].id
+  );
+  const [originMode, setOriginMode] = useState(() =>
+    isLiveUnlinked ? "unshared" : "landmark_preset"
+  );
+  const [origin, setOrigin] = useState(() =>
+    isLiveUnlinked
+      ? {
+          lat: NEUTRAL_FALLBACK_CENTER.lat,
+          lng: NEUTRAL_FALLBACK_CENTER.lng,
+          label: NEUTRAL_FALLBACK_CENTER.label,
+          accuracyMeters: null,
+          capturedAt: null,
+        }
+      : {
+          lat: DELHI_NCR_PRESETS[0].lat,
+          lng: DELHI_NCR_PRESETS[0].lng,
+          label: DELHI_NCR_PRESETS[0].label,
+          accuracyMeters: null,
+          capturedAt: null,
+        }
+  );
+
+  const [geoState, setGeoState] = useState(() => (isLiveUnlinked ? "unshared" : "idle"));
   const [fallbackActive, setFallbackActive] = useState(false);
   const [geoMessage, setGeoMessage] = useState("");
   const [watchEnabled, setWatchEnabled] = useState(false);
@@ -59,8 +83,10 @@ export default function MapPage() {
   const shelterMarkersRef = useRef(new Map());
   const watchIdRef = useRef(null);
   const hasFittedBoundsRef = useRef(false);
+  const targetZoomRef = useRef(isLiveUnlinked ? NEUTRAL_FALLBACK_CENTER.zoom : 12);
   const shouldRecenterRef = useRef(false);
   const manualPinHandlerRef = useRef(null);
+  const prevUnlinkedRef = useRef(isLiveUnlinked);
 
   const stopWatch = useCallback(() => {
     if (watchIdRef.current !== null && navigator.geolocation) {
@@ -86,6 +112,54 @@ export default function MapPage() {
     };
   }, []);
 
+  // Re-align map center cleanly when toggling between live_unlinked and simulation modes
+  useEffect(() => {
+    if (prevUnlinkedRef.current === isLiveUnlinked) return;
+    prevUnlinkedRef.current = isLiveUnlinked;
+
+    if (isLiveUnlinked) {
+      hasFittedBoundsRef.current = false;
+      setFallbackActive(false);
+      setGeoMessage("");
+      if (originMode === "landmark_preset") {
+        setSelectedPreset("");
+        setOriginMode("unshared");
+        setGeoState("unshared");
+        targetZoomRef.current = NEUTRAL_FALLBACK_CENTER.zoom;
+        shouldRecenterRef.current = true;
+        setOrigin({
+          lat: NEUTRAL_FALLBACK_CENTER.lat,
+          lng: NEUTRAL_FALLBACK_CENTER.lng,
+          label: NEUTRAL_FALLBACK_CENTER.label,
+          accuracyMeters: null,
+          capturedAt: null,
+        });
+      }
+    } else {
+      hasFittedBoundsRef.current = false;
+      setFallbackActive(false);
+      setGeoMessage("");
+      const keepExistingDelhiOrigin =
+        (originMode === "gps_live" || originMode === "manual_pin") &&
+        isWithinDelhiNcr(origin.lat, origin.lng);
+      if (!keepExistingDelhiOrigin) {
+        const preset = DELHI_NCR_PRESETS[0];
+        setSelectedPreset(preset.id);
+        setOriginMode("landmark_preset");
+        setGeoState("idle");
+        targetZoomRef.current = 12;
+        shouldRecenterRef.current = true;
+        setOrigin({
+          lat: preset.lat,
+          lng: preset.lng,
+          label: preset.label,
+          accuracyMeters: null,
+          capturedAt: null,
+        });
+      }
+    }
+  }, [isLiveUnlinked, origin.lat, origin.lng, originMode]);
+
   const isStale = Boolean(
     originMode === "gps_live" &&
       origin.capturedAt &&
@@ -99,14 +173,16 @@ export default function MapPage() {
 
   const { data, loading, error, refreshNow } = usePolling(fetchShelters, {
     intervalMs: 5000,
-    enabled: true,
+    enabled: !isLiveUnlinked,
   });
 
-  const rawShelters = data?.shelters || [];
-
   useEffect(() => {
-    refreshNow();
-  }, [origin.lat, origin.lng, refreshNow]);
+    if (!isLiveUnlinked) {
+      refreshNow();
+    }
+  }, [isLiveUnlinked, origin.lat, origin.lng, refreshNow]);
+
+  const rawShelters = isLiveUnlinked ? [] : data?.shelters || [];
 
   const rankedShelters = useMemo(
     () => rankSheltersForDispatch(rawShelters, origin.lat, origin.lng),
@@ -141,7 +217,7 @@ export default function MapPage() {
     setSelectedPreset("");
     setOriginMode("manual_pin");
     setFallbackActive(false);
-    setGeoState("idle");
+    setGeoState("manual_pin");
     setGeoMessage("");
     shouldRecenterRef.current = false;
     setOrigin({
@@ -159,7 +235,7 @@ export default function MapPage() {
 
     const map = L.map(mapContainerRef.current, {
       center: [origin.lat, origin.lng],
-      zoom: 12,
+      zoom: isLiveUnlinked ? NEUTRAL_FALLBACK_CENTER.zoom : 12,
     });
 
     L.tileLayer(TILE_URL, {
@@ -183,16 +259,16 @@ export default function MapPage() {
     };
   }, []);
 
-  // Recenter only on explicit preset or Use My Location selection
+  // Recenter only on explicit location/preset/mode switch
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (map && shouldRecenterRef.current) {
       shouldRecenterRef.current = false;
-      map.setView([origin.lat, origin.lng], 12);
+      map.setView([origin.lat, origin.lng], targetZoomRef.current || 12);
     }
   }, [origin.lat, origin.lng]);
 
-  // Render origin marker, accuracy circle, nearest-verified route line, and shelter markers
+  // Render origin marker, GPS accuracy circle, dashed nearest-verified line, and shelter pins
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layer = markersLayerRef.current;
@@ -211,26 +287,32 @@ export default function MapPage() {
       }).addTo(layer);
     }
 
-    const originPopupLines = [
-      `<strong>Origin (${escapeHtml(originMode.replace("_", " "))})</strong>`,
-      escapeHtml(origin.label),
-      `${origin.lat}, ${origin.lng}`,
-    ];
-    if (originMode === "gps_live" && origin.accuracyMeters) {
-      originPopupLines.push(
-        `Accuracy: ±${origin.accuracyMeters}m (${escapeHtml(formatTimeFromEpoch(origin.capturedAt))})`
-      );
+    if (originMode !== "unshared") {
+      const originPopupLines = [
+        `<strong>Origin (${escapeHtml(originMode.replace("_", " "))})</strong>`,
+        escapeHtml(origin.label),
+        `${origin.lat}, ${origin.lng}`,
+      ];
+      if (originMode === "gps_live" && origin.accuracyMeters) {
+        originPopupLines.push(
+          `Accuracy: ±${origin.accuracyMeters}m (${escapeHtml(formatTimeFromEpoch(origin.capturedAt))})`
+        );
+      }
+
+      L.circleMarker([origin.lat, origin.lng], {
+        radius: 7,
+        color: "#1e3a8a",
+        fillColor: originMode === "manual_pin" ? "#7c3aed" : "#1d4ed8",
+        fillOpacity: 0.95,
+        weight: 2,
+      })
+        .bindPopup(originPopupLines.join("<br/>"))
+        .addTo(layer);
     }
 
-    L.circleMarker([origin.lat, origin.lng], {
-      radius: 7,
-      color: "#1e3a8a",
-      fillColor: originMode === "manual_pin" ? "#7c3aed" : "#1d4ed8",
-      fillOpacity: 0.95,
-      weight: 2,
-    })
-      .bindPopup(originPopupLines.join("<br/>"))
-      .addTo(layer);
+    if (isLiveUnlinked) {
+      return;
+    }
 
     if (nearestVerified) {
       L.polyline(
@@ -297,9 +379,10 @@ export default function MapPage() {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
       hasFittedBoundsRef.current = true;
     }
-  }, [rankedShelters, nearestVerified, origin, originMode, navigate]);
+  }, [isLiveUnlinked, rankedShelters, nearestVerified, origin, originMode, navigate]);
 
   const applyLandmarkPreset = (presetId) => {
+    if (isLiveUnlinked) return;
     stopWatch();
     const resolvedId = presetId || DELHI_NCR_PRESETS[0].id;
     const preset = DELHI_NCR_PRESETS.find((p) => p.id === resolvedId) || DELHI_NCR_PRESETS[0];
@@ -308,6 +391,7 @@ export default function MapPage() {
     setGeoState("idle");
     setFallbackActive(false);
     setGeoMessage("");
+    targetZoomRef.current = 12;
     shouldRecenterRef.current = true;
     setOrigin({
       lat: preset.lat,
@@ -330,20 +414,34 @@ export default function MapPage() {
     (nextState, message) => {
       stopWatch();
       setGeoState(nextState);
-      setOriginMode("landmark_preset");
-      setSelectedPreset("");
       setFallbackActive(true);
       setGeoMessage(message);
-      shouldRecenterRef.current = true;
-      setOrigin({
-        lat: DEFAULT_CENTER.lat,
-        lng: DEFAULT_CENTER.lng,
-        label: DEFAULT_CENTER.label,
-        accuracyMeters: null,
-        capturedAt: null,
-      });
+      setSelectedPreset("");
+      if (isLiveUnlinked) {
+        setOriginMode("unshared");
+        targetZoomRef.current = NEUTRAL_FALLBACK_CENTER.zoom;
+        shouldRecenterRef.current = true;
+        setOrigin({
+          lat: NEUTRAL_FALLBACK_CENTER.lat,
+          lng: NEUTRAL_FALLBACK_CENTER.lng,
+          label: NEUTRAL_FALLBACK_CENTER.label,
+          accuracyMeters: null,
+          capturedAt: null,
+        });
+      } else {
+        setOriginMode("landmark_preset");
+        targetZoomRef.current = 12;
+        shouldRecenterRef.current = true;
+        setOrigin({
+          lat: DEFAULT_CENTER.lat,
+          lng: DEFAULT_CENTER.lng,
+          label: DEFAULT_CENTER.label,
+          accuracyMeters: null,
+          capturedAt: null,
+        });
+      }
     },
-    [stopWatch]
+    [isLiveUnlinked, stopWatch]
   );
 
   const handleGpsPosition = useCallback(
@@ -355,7 +453,7 @@ export default function MapPage() {
       const timeLabel = formatTimeFromEpoch(capturedAt);
       setNowSec(Math.floor(Date.now() / 1000));
 
-      if (!isWithinDelhiNcr(lat, lng)) {
+      if (!isLiveUnlinked && !isWithinDelhiNcr(lat, lng)) {
         fallbackToDefault(
           "granted",
           `GPS fix (${lat}, ${lng}${accuracyMeters ? `, ±${accuracyMeters}m` : ""} at ${timeLabel}) is outside the 50 km Delhi-NCR patrol zone. Showing Delhi-NCR Center fallback.`
@@ -370,6 +468,7 @@ export default function MapPage() {
       setGeoMessage(
         `Live GPS locked (${lat}, ${lng}${accuracyMeters ? `, ±${accuracyMeters}m` : ""} at ${timeLabel}).`
       );
+      targetZoomRef.current = 13;
       shouldRecenterRef.current = true;
       setOrigin({
         lat,
@@ -379,14 +478,16 @@ export default function MapPage() {
         capturedAt,
       });
     },
-    [fallbackToDefault]
+    [fallbackToDefault, isLiveUnlinked]
   );
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
       fallbackToDefault(
         "unavailable",
-        "Browser geolocation API is unavailable. Using Delhi-NCR Center fallback."
+        isLiveUnlinked
+          ? "Browser geolocation API is unavailable. Click the map to drop a Manual Pin or switch to Simulation Mode."
+          : "Browser geolocation API is unavailable. Using Delhi-NCR Center fallback."
       );
       return;
     }
@@ -401,7 +502,9 @@ export default function MapPage() {
         if (firstErr?.code === 1) {
           fallbackToDefault(
             "denied",
-            "Location permission was denied. Using Delhi-NCR Center fallback."
+            isLiveUnlinked
+              ? "Location permission denied. Click the map to drop a Manual Pin or retry GPS."
+              : "Location permission was denied. Using Delhi-NCR Center fallback."
           );
           return;
         }
@@ -412,17 +515,23 @@ export default function MapPage() {
             if (secondErr?.code === 1) {
               fallbackToDefault(
                 "denied",
-                "Location permission was denied. Using Delhi-NCR Center fallback."
+                isLiveUnlinked
+                  ? "Location permission denied. Click the map to drop a Manual Pin or retry GPS."
+                  : "Location permission was denied. Using Delhi-NCR Center fallback."
               );
             } else if (secondErr?.code === 3) {
               fallbackToDefault(
                 "timeout",
-                "GPS timed out after high-accuracy (6s) and standard (12s) attempts. Using Delhi-NCR Center fallback."
+                isLiveUnlinked
+                  ? "GPS timed out after high-accuracy (6s) and standard (12s) attempts. Drop a Manual Pin or retry."
+                  : "GPS timed out after high-accuracy (6s) and standard (12s) attempts. Using Delhi-NCR Center fallback."
               );
             } else {
               fallbackToDefault(
                 "unavailable",
-                "Device position is currently unavailable. Using Delhi-NCR Center fallback."
+                isLiveUnlinked
+                  ? "Device position is currently unavailable. Drop a Manual Pin on the map."
+                  : "Device position is currently unavailable. Using Delhi-NCR Center fallback."
               );
             }
           },
@@ -458,9 +567,9 @@ export default function MapPage() {
         if (err?.code === 1) {
           fallbackToDefault("denied", "Active tracking stopped: location permission denied.");
         } else if (err?.code === 3) {
-          fallbackToDefault("timeout", "Active tracking timed out. Using Delhi-NCR Center fallback.");
+          fallbackToDefault("timeout", "Active tracking timed out.");
         } else {
-          fallbackToDefault("unavailable", "Active tracking unavailable. Using Delhi-NCR Center fallback.");
+          fallbackToDefault("unavailable", "Active tracking unavailable.");
         }
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
@@ -494,6 +603,15 @@ export default function MapPage() {
         text: `Manual Pin (${origin.lat}, ${origin.lng})`,
       };
     }
+    if (originMode === "unshared") {
+      return {
+        status: "UNVERIFIED",
+        text:
+          geoState === "unshared"
+            ? "Location Unshared — Share GPS or click map"
+            : `Neutral Map (${geoState})`,
+      };
+    }
     if (fallbackActive) {
       return {
         status: "UNVERIFIED",
@@ -508,33 +626,59 @@ export default function MapPage() {
 
   return (
     <>
+      {authMode === "real" && isSimulationMode && (
+        <Banner
+          tone="warning"
+          title="SIMULATION — Seeded Delhi-NCR Reference Fixtures Only"
+          action={
+            <Button size="sm" onClick={exitSimulationMode}>
+              Exit Simulation Mode
+            </Button>
+          }
+        >
+          Viewing seeded reference shelters (SH-01..SH-06) for prototype evaluation — NOT live official
+          government or municipal shelter inventory. Backend Cognito RBAC remains strictly enforced.
+        </Banner>
+      )}
+
       <Card
-        title="Delhi-NCR Shelter Map"
-        subtitle="Live DynamoDB bed counts computed dynamically; polling every 5s"
+        title={isLiveUnlinked ? "Real-Location Prototype Map (Unlinked)" : "Delhi-NCR Shelter Map"}
+        subtitle={
+          isLiveUnlinked
+            ? "Real geolocation / Manual Pin active — no municipal shelter feed linked yet"
+            : authMode === "real"
+            ? "SIMULATION: Seeded DynamoDB reference fixtures; polling every 5s"
+            : "Live DynamoDB bed counts computed dynamically; polling every 5s"
+        }
         actions={
           <div className="rb-row" style={{ flexWrap: "wrap" }}>
-            <select
-              aria-label="Delhi-NCR location preset"
-              className="rb-select"
-              value={selectedPreset}
-              onChange={handlePresetChange}
-            >
-              <option value="" disabled>
-                {originMode === "manual_pin"
-                  ? "Manual Map Pin"
-                  : originMode === "gps_live"
-                  ? "Live GPS Origin"
-                  : "Delhi-NCR Center (Fallback)"}
-              </option>
-              {DELHI_NCR_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            <Button onClick={handleUseSelectedLandmark} disabled={geoState === "requesting"}>
-              Use Selected Landmark
-            </Button>
+            {!isLiveUnlinked && (
+              <>
+                <select
+                  aria-label="Delhi-NCR location preset"
+                  className="rb-select"
+                  value={selectedPreset}
+                  onChange={handlePresetChange}
+                >
+                  <option value="" disabled>
+                    {originMode === "manual_pin"
+                      ? "Manual Map Pin"
+                      : originMode === "gps_live"
+                      ? "Live GPS Origin"
+                      : "Delhi-NCR Center (Fallback)"}
+                  </option>
+                  {DELHI_NCR_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <Button onClick={handleUseSelectedLandmark} disabled={geoState === "requesting"}>
+                  Use Selected Landmark
+                </Button>
+              </>
+            )}
+
             <Button onClick={handleUseMyLocation} disabled={geoState === "requesting"}>
               {geoState === "requesting"
                 ? "Locating..."
@@ -542,6 +686,7 @@ export default function MapPage() {
                 ? "Retry GPS"
                 : "Use My Location"}
             </Button>
+
             <label className="rb-row" style={{ fontSize: "12px", cursor: "pointer" }}>
               <input
                 type="checkbox"
@@ -550,16 +695,25 @@ export default function MapPage() {
               />
               <span>Active Patrol Track</span>
             </label>
-            <Button
-              variant="primary"
-              disabled={!nearestVerified}
-              onClick={handleFocusNearestVerified}
-            >
-              {nearestVerified
-                ? `Nearest Verified (${nearestVerified.shelter_id})`
-                : "No Verified Open"}
-            </Button>
-            <Button onClick={refreshNow}>Refresh</Button>
+
+            {isLiveUnlinked ? (
+              <Button variant="primary" onClick={enterSimulationMode}>
+                Switch to Simulation Mode
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={!nearestVerified}
+                  onClick={handleFocusNearestVerified}
+                >
+                  {nearestVerified
+                    ? `Nearest Verified (${nearestVerified.shelter_id})`
+                    : "No Verified Open"}
+                </Button>
+                <Button onClick={refreshNow}>Refresh</Button>
+              </>
+            )}
           </div>
         }
       >
@@ -580,7 +734,7 @@ export default function MapPage() {
                     )}${isStale ? " — Stale" : ""})`
                   : geoState === "requesting"
                   ? "Locating Device..."
-                  : `GPS Fallback (${geoState})`
+                  : `Location Status (${geoState})`
               }
               action={
                 fallbackActive || isStale ? (
@@ -588,19 +742,22 @@ export default function MapPage() {
                     <Button size="sm" onClick={handleUseMyLocation}>
                       Retry GPS
                     </Button>
-                    <Button size="sm" variant="primary" onClick={handleUseSelectedLandmark}>
-                      Use Selected Landmark
-                    </Button>
+                    {!isLiveUnlinked && (
+                      <Button size="sm" variant="primary" onClick={handleUseSelectedLandmark}>
+                        Use Selected Landmark
+                      </Button>
+                    )}
                   </div>
                 ) : null
               }
             >
               {geoMessage ||
-                "GPS fix is older than 2 minutes. Click Retry GPS or select a landmark."}
+                "GPS fix is older than 2 minutes. Click Retry GPS or drop a Manual Pin."}
             </Banner>
           </div>
         )}
-        {error && (
+
+        {!isLiveUnlinked && error && (
           <div style={{ marginBottom: "12px" }}>
             <Banner tone="danger" title="Failed to Load Shelters">
               {error.message}
@@ -611,79 +768,134 @@ export default function MapPage() {
         <div className="rb-grid-map">
           <div>
             <div ref={mapContainerRef} className="rb-map-box" />
-            <div className="rb-row" style={{ marginTop: "8px", justifyContent: "space-between", flexWrap: "wrap" }}>
+            <div
+              className="rb-row"
+              style={{ marginTop: "8px", justifyContent: "space-between", flexWrap: "wrap" }}
+            >
               <div className="rb-row" style={{ flexWrap: "wrap" }}>
                 <StatusTag status={confidenceBadge.status} text={confidenceBadge.text} />
                 <span className="rb-muted" style={{ fontSize: "12px" }}>
                   Click map to drop/move a <strong>Manual Pin</strong>.
                 </span>
               </div>
-              <div className="rb-row">
-                <StatusTag status="VERIFIED" />
-                <StatusTag status="UNVERIFIED" />
-                <StatusTag status="FULL" />
+              {!isLiveUnlinked && (
+                <div className="rb-row">
+                  <StatusTag status="VERIFIED" />
+                  <StatusTag status="UNVERIFIED" />
+                  <StatusTag status="FULL" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {isLiveUnlinked ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <Banner
+                tone="warning"
+                title="Prototype Notice — Unlinked Account"
+                action={
+                  <Button size="sm" variant="primary" onClick={enterSimulationMode}>
+                    Switch to Simulation Mode
+                  </Button>
+                }
+              >
+                No official Rain Baseras or municipal shelter feeds are linked to your account yet.
+              </Banner>
+
+              <Card
+                title="Real Location Telemetry"
+                subtitle="Client-side coordinates only — no synthetic shelter inventory shown"
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px" }}>
+                  <div>
+                    Origin Mode: <strong className="rb-mono">{originMode}</strong>
+                  </div>
+                  <div>
+                    GPS State: <strong className="rb-mono">{geoState}</strong>
+                  </div>
+                  <div>
+                    Coordinates:{" "}
+                    <strong className="rb-mono">
+                      {originMode === "unshared" ? "Not shared yet" : `${origin.lat}, ${origin.lng}`}
+                    </strong>
+                  </div>
+                  {originMode === "gps_live" && (
+                    <div>
+                      Accuracy / Captured:{" "}
+                      <strong className="rb-mono">
+                        ±{origin.accuracyMeters ?? "?"}m at {formatTimeFromEpoch(origin.capturedAt)}
+                      </strong>
+                    </div>
+                  )}
+                  <p className="rb-muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
+                    Use <strong>Use My Location</strong> to center on your real GPS coordinates anywhere,
+                    click the map to place a <strong>Manual Pin</strong>, or click{" "}
+                    <strong>Switch to Simulation Mode</strong> to explore seeded Delhi-NCR reference
+                    fixtures (SH-01..SH-06).
+                  </p>
+                </div>
+              </Card>
+            </div>
+          ) : (
+            <div>
+              <div className="rb-row" style={{ marginBottom: "10px", flexWrap: "wrap" }}>
+                {DISPATCH_FILTERS.map((f) => (
+                  <Button
+                    key={f.key}
+                    size="sm"
+                    variant={activeFilter === f.key ? "primary" : "secondary"}
+                    onClick={() => setActiveFilter(f.key)}
+                  >
+                    {f.label} ({filterCounts[f.key] ?? 0})
+                  </Button>
+                ))}
+              </div>
+
+              <div className="rb-shelter-list">
+                {loading && rankedShelters.length === 0 && (
+                  <p className="rb-muted">Loading reference shelter fixtures...</p>
+                )}
+                {!loading && filteredShelters.length === 0 && (
+                  <p className="rb-muted">No shelters match the selected filter.</p>
+                )}
+                {filteredShelters.map((s) => (
+                  <div key={s.shelter_id} className="rb-shelter-item">
+                    <div className="rb-row" style={{ justifyContent: "space-between" }}>
+                      <div>
+                        <strong className="rb-mono">{s.shelter_id}</strong>{" "}
+                        <strong>{s.name}</strong>
+                      </div>
+                      <StatusTag status={s.display_status} />
+                    </div>
+
+                    <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
+                      <span>
+                        Open: <strong>{s.available_beds}</strong> / {s.total_beds} (S:{" "}
+                        {s.available_by_zone?.Senior ?? 0} / F: {s.available_by_zone?.Family ?? 0} / G:{" "}
+                        {s.available_by_zone?.General ?? 0})
+                      </span>
+                      <span className="rb-mono">
+                        <strong>{s.displayDistanceKm} km</strong> ({s.bearing.cardinal} {s.bearing.degrees}°)
+                      </span>
+                    </div>
+
+                    <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
+                      <span className="rb-muted">
+                        ETA: {s.etaBand.label} | Heartbeat: {formatHeartbeatAge(s.last_verified_at)}
+                      </span>
+                      <Link
+                        className="rb-btn rb-btn-sm rb-btn-primary"
+                        to={`/shelters/${s.shelter_id}`}
+                        state={{ from: "/map" }}
+                      >
+                        Inspect Beds
+                      </Link>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
-
-          <div>
-            <div className="rb-row" style={{ marginBottom: "10px", flexWrap: "wrap" }}>
-              {DISPATCH_FILTERS.map((f) => (
-                <Button
-                  key={f.key}
-                  size="sm"
-                  variant={activeFilter === f.key ? "primary" : "secondary"}
-                  onClick={() => setActiveFilter(f.key)}
-                >
-                  {f.label} ({filterCounts[f.key] ?? 0})
-                </Button>
-              ))}
-            </div>
-
-            <div className="rb-shelter-list">
-              {loading && rankedShelters.length === 0 && (
-                <p className="rb-muted">Loading live shelter availability...</p>
-              )}
-              {!loading && filteredShelters.length === 0 && (
-                <p className="rb-muted">No shelters match the selected filter.</p>
-              )}
-              {filteredShelters.map((s) => (
-                <div key={s.shelter_id} className="rb-shelter-item">
-                  <div className="rb-row" style={{ justifyContent: "space-between" }}>
-                    <div>
-                      <strong className="rb-mono">{s.shelter_id}</strong>{" "}
-                      <strong>{s.name}</strong>
-                    </div>
-                    <StatusTag status={s.display_status} />
-                  </div>
-
-                  <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                    <span>
-                      Open: <strong>{s.available_beds}</strong> / {s.total_beds} (S:{" "}
-                      {s.available_by_zone?.Senior ?? 0} / F: {s.available_by_zone?.Family ?? 0} / G:{" "}
-                      {s.available_by_zone?.General ?? 0})
-                    </span>
-                    <span className="rb-mono">
-                      <strong>{s.displayDistanceKm} km</strong> ({s.bearing.cardinal} {s.bearing.degrees}°)
-                    </span>
-                  </div>
-
-                  <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                    <span className="rb-muted">
-                      ETA: {s.etaBand.label} | Heartbeat: {formatHeartbeatAge(s.last_verified_at)}
-                    </span>
-                    <Link
-                      className="rb-btn rb-btn-sm rb-btn-primary"
-                      to={`/shelters/${s.shelter_id}`}
-                      state={{ from: "/map" }}
-                    >
-                      Inspect Beds
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
       </Card>
     </>

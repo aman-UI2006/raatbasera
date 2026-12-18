@@ -5,6 +5,14 @@ export const TILE_URL =
 export const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+export const NEUTRAL_FALLBACK_CENTER = {
+  id: "neutral-unlinked",
+  label: "Neutral India Map (Unlinked)",
+  lat: 22.5937,
+  lng: 78.9629,
+  zoom: 5,
+};
+
 export const DEFAULT_CENTER = {
   id: "delhi-default",
   label: "Delhi-NCR Center",

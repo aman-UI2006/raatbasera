@@ -15,7 +15,15 @@ export default function ShelterDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { isWarden, isVolunteer } = useAuth();
+  const {
+    authMode,
+    isWarden,
+    isVolunteer,
+    isLiveUnlinked,
+    isSimulationMode,
+    enterSimulationMode,
+    exitSimulationMode,
+  } = useAuth();
   const cameFromWarRoom = location.state?.from === "/war-room";
 
   const [selectedBeds, setSelectedBeds] = useState([]);
@@ -40,17 +48,17 @@ export default function ShelterDetailPage() {
 
   const { data, loading, error, refreshNow } = usePolling(fetchBeds, {
     intervalMs: 4000,
-    enabled: Boolean(id),
+    enabled: Boolean(id) && !isLiveUnlinked,
   });
 
   useEffect(() => {
-    if (!id) return undefined;
+    if (!id || isLiveUnlinked) return undefined;
     return subscribeSyncEvents((evt) => {
       if (evt.shelterId === id) {
         refreshNow();
       }
     });
-  }, [id, refreshNow]);
+  }, [id, isLiveUnlinked, refreshNow]);
 
   const shelter = data?.shelter || null;
   const beds = data?.beds || [];
@@ -77,7 +85,7 @@ export default function ShelterDetailPage() {
       ? new Date(activeHold.expires_at * 1000).toLocaleTimeString()
       : "N/A";
     const summary = [
-      "RaatBasera Hold Handoff",
+      isSimulationMode ? "[SIMULATION — Reference Fixture] RaatBasera Hold Handoff" : "RaatBasera Hold Handoff",
       `Shelter: ${id}`,
       `Hold ID: ${activeHold.hold_id}`,
       `Beds: ${activeHold.bed_ids.join(", ")}`,
@@ -141,8 +149,49 @@ export default function ShelterDetailPage() {
 
   const isUnverified = shelter?.verified_status === "UNVERIFIED";
 
+  if (isLiveUnlinked) {
+    return (
+      <Card
+        title={`Shelter ${id} — Unlinked Prototype Mode`}
+        subtitle="No official municipal shelter feed is linked to this account yet"
+        actions={
+          <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: `/shelters/${id}` }}>
+            Back to Map
+          </Link>
+        }
+      >
+        <Banner
+          tone="warning"
+          title="Prototype Notice — Unlinked Real Map"
+          action={
+            <Button size="sm" variant="primary" onClick={enterSimulationMode}>
+              Switch to Simulation Mode
+            </Button>
+          }
+        >
+          No official Rain Baseras or municipal shelter feeds are linked to your account yet. Switch
+          to <strong>Simulation Mode</strong> to inspect seeded reference fixtures (SH-01..SH-06).
+        </Banner>
+      </Card>
+    );
+  }
+
   return (
     <>
+      {authMode === "real" && isSimulationMode && (
+        <Banner
+          tone="warning"
+          title="SIMULATION — Seeded Reference Fixture Only"
+          action={
+            <Button size="sm" onClick={exitSimulationMode}>
+              Exit Simulation
+            </Button>
+          }
+        >
+          Inspecting seeded reference shelter <strong>{id}</strong> — not live municipal inventory.
+        </Banner>
+      )}
+
       <Card
         title={shelter ? `${shelter.shelter_id} — ${shelter.name}` : `Shelter ${id}`}
         subtitle={
@@ -152,6 +201,7 @@ export default function ShelterDetailPage() {
         }
         actions={
           <div className="rb-row">
+            {authMode === "real" && isSimulationMode && <StatusTag status="HELD" text="SIMULATION" />}
             {shelter && <StatusTag status={shelter.display_status} />}
             <Button size="sm" onClick={refreshNow}>
               Refresh
@@ -274,7 +324,9 @@ export default function ShelterDetailPage() {
           <div style={{ marginBottom: "14px" }}>
             <Banner
               tone="success"
-              title={`Active Hold Confirmed (${activeHold.hold_id})`}
+              title={`${
+                isSimulationMode ? "[SIMULATION] " : ""
+              }Active Hold Confirmed (${activeHold.hold_id})`}
               action={
                 <Button size="sm" variant="primary" onClick={handleCopyHandoff}>
                   {copiedHandoff ? "Copied!" : "Copy Handoff Summary"}

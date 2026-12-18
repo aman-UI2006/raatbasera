@@ -20,7 +20,7 @@ RaatBasera v1 is a serverless bed reservation and shelter coordination system bu
 
 ## Architecture Overview (8 Core AWS Services)
 
-1. **AWS Amplify:** Hosts the Vite + React + Leaflet frontend (`frontend/`).
+1. **AWS Amplify:** Hosts the Vite + React + Leaflet frontend (`frontend/`). Real Cognito sign-ins start in client-scoped **`live_unlinked`** mode (real geolocation / manual pin with no synthetic Delhi-NCR shelter feed, because no official municipal/DUSIB API is linked), while an explicit opt-in **`simulation`** mode renders seeded reference fixtures (`SH-01`..`SH-06`) clearly badged as `SIMULATION` without altering Cognito roles or backend RBAC.
 2. **Amazon Cognito:** Issues JWTs (`Volunteers` and `Wardens` groups) via `USER_PASSWORD_AUTH`. Self-signup (`SignUp` + `ConfirmSignUp` on `/login`) triggers `PostConfirmationFunction` to provision newly verified accounts strictly into the **`Volunteers`** group only; **`Wardens`** accounts are strictly admin-provisioned.
 3. **Amazon API Gateway (HTTP API v2):** Enforces `CognitoAuthorizer` by default; keeps `GET /health` public (`Authorizer: NONE`).
 4. **AWS Lambda (Python 3.12):** 3-layer backend (`backend/src/handlers/`, `services/`, `repositories/`) plus `PostConfirmationFunction` across 10 least-privilege functions, including split-screen `volunteer_label` sync (`POST /holds` -> DynamoDB `HOLD#` -> `GET /holds` -> 4s polling + `BroadcastChannel` + Warden incoming-hold banners).

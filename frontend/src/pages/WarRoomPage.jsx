@@ -227,7 +227,16 @@ function VanOutcomePanel({
 
 export default function WarRoomPage() {
   const navigate = useNavigate();
-  const { authMode, idToken, isVolunteer, user } = useAuth();
+  const {
+    authMode,
+    idToken,
+    isVolunteer,
+    user,
+    isLiveUnlinked,
+    isSimulationMode,
+    enterSimulationMode,
+    exitSimulationMode,
+  } = useAuth();
   const isSandbox = authMode === "sandbox";
 
   const [vans, setVans] = useState(null);
@@ -289,7 +298,7 @@ export default function WarRoomPage() {
       initializeVans();
       return undefined;
     }
-    if (!idToken) return undefined;
+    if (!idToken || isLiveUnlinked) return undefined;
     let active = true;
     setVans(null);
     setInitBusy(false);
@@ -309,7 +318,7 @@ export default function WarRoomPage() {
     return () => {
       active = false;
     };
-  }, [idToken, initializeVans, isSandbox]);
+  }, [idToken, initializeVans, isLiveUnlinked, isSandbox]);
 
   const activePollToken = isSandbox ? vans?.warden?.idToken || vans?.van1?.idToken : idToken;
 
@@ -324,17 +333,17 @@ export default function WarRoomPage() {
 
   const { data: bedsData, refreshNow: refreshBeds } = usePolling(fetchSelectedBeds, {
     intervalMs: 4000,
-    enabled: Boolean(activePollToken && selectedShelterId),
+    enabled: Boolean(activePollToken && selectedShelterId && !isLiveUnlinked),
   });
 
   useEffect(() => {
-    if (!selectedShelterId) return undefined;
+    if (!selectedShelterId || isLiveUnlinked) return undefined;
     return subscribeSyncEvents((evt) => {
       if (evt.shelterId === selectedShelterId) {
         refreshBeds();
       }
     });
-  }, [refreshBeds, selectedShelterId]);
+  }, [isLiveUnlinked, refreshBeds, selectedShelterId]);
 
   const beds = bedsData?.beds || [];
   const availableBeds = beds.filter((b) => b.status === "AVAILABLE");
@@ -430,26 +439,75 @@ export default function WarRoomPage() {
 
   return (
     <>
-      <Card
-        title={isSandbox ? "Concurrency Race-Condition War Room" : "Own-Session Contention & Live Telemetry"}
-        subtitle={
-          isSandbox
-            ? "Fires two real Cognito Volunteer JWTs simultaneously against DynamoDB TransactWriteItems"
-            : "Uses your authenticated Cognito session only — no demo credentials or Warden impersonation"
-        }
-        actions={
-          <div className="rb-row">
-            {isSandbox && (
-              <Button size="sm" onClick={initializeVans} disabled={initBusy}>
-                {initBusy ? "Authenticating..." : vans ? "Re-initialize Vans" : "Initialize Sandbox Vans"}
-              </Button>
-            )}
+      {authMode === "real" && isSimulationMode && (
+        <Banner
+          tone="warning"
+          title="SIMULATION — Seeded Reference Fixtures Only"
+          action={
+            <Button size="sm" onClick={exitSimulationMode}>
+              Exit Simulation
+            </Button>
+          }
+        >
+          Testing contention against seeded reference shelters (SH-01..SH-06) using your own Cognito
+          session — no demo JWTs or Warden escalation enabled.
+        </Banner>
+      )}
+
+      {isLiveUnlinked ? (
+        <Card
+          title="Contention & Telemetry — Unlinked Mode"
+          subtitle="No municipal shelter feeds are linked to your account yet"
+          actions={
             <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/war-room" }}>
               Back to Map
             </Link>
-          </div>
-        }
-      >
+          }
+        >
+          <Banner
+            tone="warning"
+            title="Prototype Notice — Unlinked Real Map"
+            action={
+              <Button size="sm" variant="primary" onClick={enterSimulationMode}>
+                Switch to Simulation Mode
+              </Button>
+            }
+          >
+            No official Rain Baseras or municipal shelter feeds are linked to your account yet. Switch
+            to <strong>Simulation Mode</strong> to run own-session 409 contention tests on seeded
+            reference fixtures.
+          </Banner>
+        </Card>
+      ) : (
+        <>
+          <Card
+            title={
+              isSandbox
+                ? "Concurrency Race-Condition War Room"
+                : `${isSimulationMode ? "[SIMULATION] " : ""}Own-Session Contention & Live Telemetry`
+            }
+            subtitle={
+              isSandbox
+                ? "Fires two real Cognito Volunteer JWTs simultaneously against DynamoDB TransactWriteItems"
+                : "Uses your authenticated Cognito session only — no demo credentials or Warden impersonation"
+            }
+            actions={
+              <div className="rb-row">
+                {isSandbox && (
+                  <Button size="sm" onClick={initializeVans} disabled={initBusy}>
+                    {initBusy
+                      ? "Authenticating..."
+                      : vans
+                      ? "Re-initialize Vans"
+                      : "Initialize Sandbox Vans"}
+                  </Button>
+                )}
+                <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/war-room" }}>
+                  Back to Map
+                </Link>
+              </div>
+            }
+          >
         {initErr && (
           <div style={{ marginBottom: "12px" }}>
             <Banner tone="danger" title="Cognito Initialization Error">
@@ -623,6 +681,8 @@ export default function WarRoomPage() {
             }
           />
         </div>
+      )}
+        </>
       )}
 
       <Card

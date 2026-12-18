@@ -12,6 +12,7 @@ import { clearRouteMemory } from "./useRouteMemory.js";
 const STORAGE_KEY = "raatbasera_auth_v1";
 const AUTH_MODE_KEY = "raatbasera_auth_mode_v1";
 const LANDING_ROUTE_KEY = "raatbasera_landing_route_v1";
+const PROTOTYPE_MODE_KEY = "raatbasera_prototype_mode_v1";
 const AuthContext = createContext(null);
 
 function isSessionValid(session) {
@@ -41,6 +42,15 @@ function loadStoredLandingRoute() {
   }
 }
 
+function loadStoredPrototypeMode() {
+  try {
+    const mode = sessionStorage.getItem(PROTOTYPE_MODE_KEY);
+    return mode === "live_unlinked" || mode === "simulation" ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
 function loadStoredSession() {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY);
@@ -64,6 +74,7 @@ export function AuthProvider({ children }) {
   });
   const [authMode, setAuthMode] = useState(() => loadStoredAuthMode());
   const [landingRoute, setLandingRoute] = useState(() => loadStoredLandingRoute());
+  const [prototypeMode, setPrototypeModeState] = useState(() => loadStoredPrototypeMode());
 
   useEffect(() => {
     setAuthTokenGetter(() => (isSessionValid(session) ? session.idToken : ""));
@@ -90,12 +101,33 @@ export function AuthProvider({ children }) {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(enriched));
     sessionStorage.setItem(AUTH_MODE_KEY, mode);
     sessionStorage.setItem(LANDING_ROUTE_KEY, resolvedLanding);
+    if (mode === "real") {
+      sessionStorage.setItem(PROTOTYPE_MODE_KEY, "live_unlinked");
+      setPrototypeModeState("live_unlinked");
+    } else {
+      sessionStorage.removeItem(PROTOTYPE_MODE_KEY);
+      setPrototypeModeState(null);
+    }
     setAuthTokenGetter(() => (isSessionValid(enriched) ? enriched.idToken : ""));
     setAuthMode(mode);
     setLandingRoute(resolvedLanding);
     setSession(enriched);
     return enriched;
   }, []);
+
+  const setPrototypeMode = useCallback((nextMode) => {
+    if (nextMode !== "live_unlinked" && nextMode !== "simulation") return;
+    sessionStorage.setItem(PROTOTYPE_MODE_KEY, nextMode);
+    setPrototypeModeState(nextMode);
+  }, []);
+
+  const enterSimulationMode = useCallback(() => {
+    setPrototypeMode("simulation");
+  }, [setPrototypeMode]);
+
+  const exitSimulationMode = useCallback(() => {
+    setPrototypeMode("live_unlinked");
+  }, [setPrototypeMode]);
 
   const signIn = useCallback(
     async (email, password) => {
@@ -129,11 +161,21 @@ export function AuthProvider({ children }) {
     sessionStorage.removeItem(STORAGE_KEY);
     sessionStorage.removeItem(AUTH_MODE_KEY);
     sessionStorage.removeItem(LANDING_ROUTE_KEY);
+    sessionStorage.removeItem(PROTOTYPE_MODE_KEY);
     clearRouteMemory();
     setAuthMode(null);
     setLandingRoute(null);
+    setPrototypeModeState(null);
     setSession(null);
   }, []);
+
+  const resolvedAuthMode = authMode || session?.authMode || null;
+  const resolvedPrototypeMode =
+    resolvedAuthMode === "real"
+      ? prototypeMode === "simulation"
+        ? "simulation"
+        : "live_unlinked"
+      : null;
 
   const resolvedLanding =
     landingRoute ||
@@ -144,7 +186,10 @@ export function AuthProvider({ children }) {
     session,
     user: session?.user || null,
     idToken: session?.idToken || "",
-    authMode: authMode || session?.authMode || null,
+    authMode: resolvedAuthMode,
+    prototypeMode: resolvedPrototypeMode,
+    isLiveUnlinked: resolvedPrototypeMode === "live_unlinked",
+    isSimulationMode: resolvedPrototypeMode === "simulation",
     landingRoute: resolvedLanding,
     isAuthenticated: Boolean(session && isSessionValid(session)),
     isVolunteer: Boolean(session?.user?.groups?.includes("Volunteers")),
@@ -154,6 +199,9 @@ export function AuthProvider({ children }) {
     confirmSignUp,
     resendSignUpCode,
     signInDemo,
+    setPrototypeMode,
+    enterSimulationMode,
+    exitSimulationMode,
     signOut,
   };
 

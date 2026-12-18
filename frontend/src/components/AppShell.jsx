@@ -7,9 +7,18 @@ import {
   isValidAppRoute,
 } from "../hooks/useRouteMemory.js";
 import Button from "./ui/Button.jsx";
+import StatusTag from "./ui/StatusTag.jsx";
 
 export default function AppShell({ children }) {
-  const { user, isWarden, signOut } = useAuth();
+  const {
+    user,
+    isWarden,
+    authMode,
+    isLiveUnlinked,
+    isSimulationMode,
+    exitSimulationMode,
+    signOut,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -63,6 +72,17 @@ export default function AppShell({ children }) {
 
           {user && (
             <div className="rb-user-bar">
+              {authMode === "real" && isLiveUnlinked && (
+                <StatusTag status="UNVERIFIED" text="UNLINKED REAL MAP" />
+              )}
+              {authMode === "real" && isSimulationMode && (
+                <div className="rb-row">
+                  <StatusTag status="HELD" text="SIMULATION" />
+                  <Button size="sm" onClick={exitSimulationMode}>
+                    Exit Simulation
+                  </Button>
+                </div>
+              )}
               <div className="rb-user-meta">
                 <div>
                   <strong>{user.email}</strong>

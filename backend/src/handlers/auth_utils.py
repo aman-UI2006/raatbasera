@@ -1,0 +1,80 @@
+import json
+import os
+from decimal import Decimal
+from typing import Any
+
+
+def _parse_groups(raw_groups: Any) -> list[str]:
+    """Normalize Cognito groups claim (list or string) into a clean list of strings."""
+    if not raw_groups:
+        return []
+    if isinstance(raw_groups, (list, tuple)):
+        return [str(g).strip() for g in raw_groups if str(g).strip()]
+    if isinstance(raw_groups, str):
+        cleaned = raw_groups.strip()
+        if cleaned.startswith("[") and cleaned.endswith("]"):
+            cleaned = cleaned[1:-1]
+        parts = [p.strip().strip("\"'") for p in cleaned.replace(" ", ",").split(",")]
+        return [p for p in parts if p]
+    return [str(raw_groups).strip()]
+
+
+def get_caller_identity(event: dict[str, Any]) -> dict[str, Any]:
+    """Extract caller user_id and Cognito groups from HTTP API JWT claims (with Phase 2 dev fallback)."""
+    claims = (
+        event.get("requestContext", {})
+        .get("authorizer", {})
+        .get("jwt", {})
+        .get("claims", {})
+    )
+    if isinstance(claims, dict) and claims.get("sub"):
+        return {
+            "user_id": str(claims["sub"]),
+            "groups": _parse_groups(claims.get("cognito:groups")),
+        }
+
+    # TODO Phase 3B: remove fallback when Cognito authorizer is enforced
+    raw_headers = event.get("headers") or {}
+    headers = {str(k).lower(): str(v) for k, v in raw_headers.items() if k and v is not None}
+
+    user_id = headers.get("x-dev-user-id", "").strip() or "dev-volunteer-1"
+    role_header = headers.get("x-dev-role", "").strip() or "Volunteers"
+    groups = _parse_groups(role_header) or ["Volunteers"]
+    return {
+        "user_id": user_id,
+        "groups": groups,
+    }
+
+
+def _json_default(obj: Any) -> Any:
+    if isinstance(obj, Decimal):
+        return int(obj) if obj % 1 == 0 else float(obj)
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+
+def json_response(status_code: int, payload: dict[str, Any]) -> dict[str, Any]:
+    """Build an API Gateway HTTP API JSON response with safe Decimal serialization."""
+    return {
+        "statusCode": int(status_code),
+        "headers": {"Content-Type": "application/json"},
+        "body": json.dumps(payload, default=_json_default),
+    }
+
+
+def get_env_int(name: str, default: int) -> int:
+    """Read an integer environment variable safely with a fallback."""
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return default
+    return int(raw)
+
+
+def parse_optional_coords(raw_lat: Any, raw_lng: Any) -> tuple[float | None, float | None]:
+    """Parse optional lat/lng pair; raises ValueError if partial or non-numeric."""
+    lat_missing = raw_lat is None or str(raw_lat).strip() == ""
+    lng_missing = raw_lng is None or str(raw_lng).strip() == ""
+    if lat_missing and lng_missing:
+        return None, None
+    if lat_missing or lng_missing:
+        raise ValueError("Both lat and lng must be provided together")
+    return float(raw_lat), float(raw_lng)

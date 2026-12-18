@@ -75,6 +75,76 @@ Resources:
             Path: /health
             Method: GET
 
+  GetSheltersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.get_shelters.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+                - !Sub "${RaatBaseraTable.Arn}/index/GSI1"
+      Events:
+        GetSheltersApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RaatBaseraHttpApi
+            Path: /shelters
+            Method: GET
+
+  GetBedsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.get_beds.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+      Events:
+        GetBedsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RaatBaseraHttpApi
+            Path: /shelters/{id}/beds
+            Method: GET
+
+  HoldBedsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.hold_beds.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:ConditionCheckItem
+                - dynamodb:Query
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource:
+                - !Sub "${RaatBaseraTable.Arn}/index/GSI1"
+      Events:
+        HoldBedsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RaatBaseraHttpApi
+            Path: /shelters/{id}/holds
+            Method: POST
+
 Outputs:
   ApiUrl:
     Description: Base URL for the RaatBasera HTTP API

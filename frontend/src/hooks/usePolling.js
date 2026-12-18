@@ -7,22 +7,42 @@ export function usePolling(fetcher, { intervalMs = 5000, enabled = true } = {}) 
   const [lastUpdated, setLastUpdated] = useState(null);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  const controllerRef = useRef(null);
+
+  const abortInFlight = useCallback(() => {
+    if (controllerRef.current) {
+      controllerRef.current.abort();
+      controllerRef.current = null;
+    }
+  }, []);
 
   const runFetch = useCallback(async () => {
+    if (!enabledRef.current) return;
+    abortInFlight();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     try {
-      const result = await fetcherRef.current();
+      const result = await fetcherRef.current({ signal: controller.signal });
+      if (!enabledRef.current || controller.signal.aborted) return;
       setData(result);
       setError(null);
       setLastUpdated(Math.floor(Date.now() / 1000));
     } catch (err) {
+      if (err?.name === "AbortError" || !enabledRef.current || controller.signal.aborted) return;
       setError(err);
     } finally {
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
       setLoading(false);
     }
-  }, []);
+  }, [abortInFlight]);
 
   useEffect(() => {
     if (!enabled) {
+      abortInFlight();
       setLoading(false);
       return undefined;
     }
@@ -44,10 +64,11 @@ export function usePolling(fetcher, { intervalMs = 5000, enabled = true } = {}) 
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
+      abortInFlight();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [enabled, intervalMs, runFetch]);
+  }, [abortInFlight, enabled, intervalMs, runFetch]);
 
   return { data, loading, error, lastUpdated, refreshNow: runFetch };
 }

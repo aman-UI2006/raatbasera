@@ -36,6 +36,14 @@ function formatTimeFromEpoch(epochSec) {
   return new Date(epochSec * 1000).toLocaleTimeString();
 }
 
+export function getAccuracyTier(accuracyMeters) {
+  const acc = Number(accuracyMeters);
+  if (!Number.isFinite(acc) || acc <= 0) return "approximate";
+  if (acc <= 100) return "street";
+  if (acc <= 2000) return "neighborhood";
+  return "approximate";
+}
+
 export default function MapPage() {
   const navigate = useNavigate();
   const {
@@ -76,6 +84,7 @@ export default function MapPage() {
   const [watchEnabled, setWatchEnabled] = useState(false);
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+  const [copiedCoords, setCopiedCoords] = useState(false);
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -165,9 +174,10 @@ export default function MapPage() {
       origin.capturedAt &&
       nowSec - origin.capturedAt > GPS_STALE_AFTER_SEC
   );
+  const accuracyTier = originMode === "gps_live" ? getAccuracyTier(origin.accuracyMeters) : null;
 
   const fetchShelters = useCallback(
-    () => getShelters({ lat: origin.lat, lng: origin.lng, note: "Map refresh" }),
+    ({ signal } = {}) => getShelters({ lat: origin.lat, lng: origin.lng, note: "Map refresh", signal }),
     [origin.lat, origin.lng]
   );
 
@@ -449,6 +459,7 @@ export default function MapPage() {
       const lat = Number(pos.coords.latitude.toFixed(4));
       const lng = Number(pos.coords.longitude.toFixed(4));
       const accuracyMeters = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
+      const tier = getAccuracyTier(accuracyMeters);
       const capturedAt = Math.floor((pos.timestamp || Date.now()) / 1000);
       const timeLabel = formatTimeFromEpoch(capturedAt);
       setNowSec(Math.floor(Date.now() / 1000));
@@ -456,7 +467,7 @@ export default function MapPage() {
       if (!isLiveUnlinked && !isWithinDelhiNcr(lat, lng)) {
         fallbackToDefault(
           "granted",
-          `GPS fix (${lat}, ${lng}${accuracyMeters ? `, ±${accuracyMeters}m` : ""} at ${timeLabel}) is outside the 50 km Delhi-NCR patrol zone. Showing Delhi-NCR Center fallback.`
+          `GPS fix (${lat}, ${lng}, ${tier}${accuracyMeters ? ` ±${accuracyMeters}m` : ""} at ${timeLabel}) is outside the 50 km Delhi-NCR patrol zone. Showing Delhi-NCR Center fallback.`
         );
         return;
       }
@@ -465,8 +476,12 @@ export default function MapPage() {
       setOriginMode("gps_live");
       setSelectedPreset("");
       setFallbackActive(false);
+      const tierHint =
+        tier === "street"
+          ? ""
+          : " Desktop IP/Wi-Fi fixes are coarse — click the map to drop a street-level Manual Pin if needed.";
       setGeoMessage(
-        `Live GPS locked (${lat}, ${lng}${accuracyMeters ? `, ±${accuracyMeters}m` : ""} at ${timeLabel}).`
+        `Live GPS locked [${tier}] (${lat}, ${lng}${accuracyMeters ? `, ±${accuracyMeters}m` : ""} at ${timeLabel}).${tierHint}`
       );
       targetZoomRef.current = 13;
       shouldRecenterRef.current = true;
@@ -588,13 +603,24 @@ export default function MapPage() {
     marker?.openPopup();
   };
 
+  const handleCopyCoords = async () => {
+    if (originMode === "unshared") return;
+    try {
+      await navigator.clipboard.writeText(`${origin.lat}, ${origin.lng}`);
+      setCopiedCoords(true);
+      setTimeout(() => setCopiedCoords(false), 2000);
+    } catch {
+      setGeoMessage(`Coordinates: ${origin.lat}, ${origin.lng} (clipboard copy unavailable).`);
+    }
+  };
+
   const confidenceBadge = (() => {
     if (originMode === "gps_live") {
       return {
         status: isStale ? "UNVERIFIED" : "VERIFIED",
-        text: `Live GPS ±${origin.accuracyMeters ?? "?"}m (${formatTimeFromEpoch(origin.capturedAt)})${
-          isStale ? " — Stale" : ""
-        }`,
+        text: `Live GPS [${accuracyTier}] ±${origin.accuracyMeters ?? "?"}m (${formatTimeFromEpoch(
+          origin.capturedAt
+        )})${isStale ? " — Stale" : ""}`,
       };
     }
     if (originMode === "manual_pin") {
@@ -729,7 +755,7 @@ export default function MapPage() {
               }
               title={
                 originMode === "gps_live"
-                  ? `GPS Active (±${origin.accuracyMeters ?? "?"}m, ${formatTimeFromEpoch(
+                  ? `GPS Active [${accuracyTier}] (±${origin.accuracyMeters ?? "?"}m, ${formatTimeFromEpoch(
                       origin.capturedAt
                     )}${isStale ? " — Stale" : ""})`
                   : geoState === "requesting"
@@ -774,6 +800,11 @@ export default function MapPage() {
             >
               <div className="rb-row" style={{ flexWrap: "wrap" }}>
                 <StatusTag status={confidenceBadge.status} text={confidenceBadge.text} />
+                {originMode !== "unshared" && (
+                  <Button size="sm" onClick={handleCopyCoords}>
+                    {copiedCoords ? "Copied!" : "Copy Coords"}
+                  </Button>
+                )}
                 <span className="rb-muted" style={{ fontSize: "12px" }}>
                   Click map to drop/move a <strong>Manual Pin</strong>.
                 </span>
@@ -813,19 +844,34 @@ export default function MapPage() {
                   <div>
                     GPS State: <strong className="rb-mono">{geoState}</strong>
                   </div>
-                  <div>
-                    Coordinates:{" "}
-                    <strong className="rb-mono">
-                      {originMode === "unshared" ? "Not shared yet" : `${origin.lat}, ${origin.lng}`}
-                    </strong>
+                  <div className="rb-row" style={{ gap: "8px", flexWrap: "wrap" }}>
+                    <span>
+                      Coordinates:{" "}
+                      <strong className="rb-mono">
+                        {originMode === "unshared" ? "Not shared yet" : `${origin.lat}, ${origin.lng}`}
+                      </strong>
+                    </span>
+                    <Button
+                      size="sm"
+                      disabled={originMode === "unshared"}
+                      onClick={handleCopyCoords}
+                    >
+                      {copiedCoords ? "Copied!" : "Copy Coords"}
+                    </Button>
                   </div>
                   {originMode === "gps_live" && (
-                    <div>
-                      Accuracy / Captured:{" "}
-                      <strong className="rb-mono">
-                        ±{origin.accuracyMeters ?? "?"}m at {formatTimeFromEpoch(origin.capturedAt)}
-                      </strong>
-                    </div>
+                    <>
+                      <div>
+                        Accuracy Tier:{" "}
+                        <strong className="rb-mono">{accuracyTier}</strong> (
+                        {origin.accuracyMeters ? `±${origin.accuracyMeters}m` : "unknown"})
+                      </div>
+                      <div>
+                        Captured:{" "}
+                        <strong className="rb-mono">{formatTimeFromEpoch(origin.capturedAt)}</strong>
+                        {isStale ? " (Stale)" : ""}
+                      </div>
+                    </>
                   )}
                   <p className="rb-muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
                     Use <strong>Use My Location</strong> to center on your real GPS coordinates anywhere,

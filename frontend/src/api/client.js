@@ -67,7 +67,7 @@ function recordTelemetry(entry) {
   telemetryListeners.forEach((cb) => cb(telemetryEntries));
 }
 
-async function request(method, path, { body, token, publicRoute = false, note = "" } = {}) {
+async function request(method, path, { body, token, publicRoute = false, note = "", signal } = {}) {
   if (!API_BASE) {
     throw new Error("VITE_API_URL is not configured");
   }
@@ -90,6 +90,7 @@ async function request(method, path, { body, token, publicRoute = false, note = 
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
     });
     status = resp.status;
     const text = await resp.text();
@@ -115,7 +116,7 @@ async function request(method, path, { body, token, publicRoute = false, note = 
     }
     return data;
   } catch (err) {
-    if (!(err instanceof ApiError)) {
+    if (!(err instanceof ApiError) && err?.name !== "AbortError") {
       const latencyMs = Math.round(performance.now() - start);
       recordTelemetry({
         timestamp: new Date().toLocaleTimeString(),
@@ -134,12 +135,12 @@ export function getHealth() {
   return request("GET", "/health", { publicRoute: true, note: "Public health check" });
 }
 
-export function getShelters({ lat, lng, token, note = "List shelters" } = {}) {
+export function getShelters({ lat, lng, token, note = "List shelters", signal } = {}) {
   const qs =
     lat !== undefined && lat !== null && lng !== undefined && lng !== null
       ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
       : "";
-  return request("GET", `/shelters${qs}`, { token, note });
+  return request("GET", `/shelters${qs}`, { token, note, signal });
 }
 
 export function getShelterBeds(shelterId, { token, note = "Inspect bed grid" } = {}) {

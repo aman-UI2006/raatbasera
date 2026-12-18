@@ -25,6 +25,7 @@ def lambda_handler(event, context):
 
     bed_ids = body.get("bed_ids")
     demo_mode = bool(body.get("demo_mode", False))
+    volunteer_label = body.get("volunteer_label")
 
     status_code, payload = shelter_service.create_hold(
         shelter_id=shelter_id,
@@ -33,5 +34,6 @@ def lambda_handler(event, context):
         lat=lat,
         lng=lng,
         demo_mode=demo_mode,
+        volunteer_label=volunteer_label,
     )
     return json_response(status_code, payload)

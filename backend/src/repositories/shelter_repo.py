@@ -1,4 +1,6 @@
 import os
+import random
+import time
 from typing import Any
 
 import boto3
@@ -113,6 +115,7 @@ def atomic_create_hold(
     now_epoch: int,
     expires_at: int,
     heartbeat_cutoff: int,
+    volunteer_label: str = "",
 ) -> None:
     """Atomically verify shelter freshness, lock 1-3 beds as HELD, and write HOLD# record."""
     table_name = _table_name()
@@ -167,6 +170,7 @@ def atomic_create_hold(
                     "shelter_id": {"S": shelter_id},
                     "bed_ids": {"L": [{"S": str(b)} for b in bed_ids]},
                     "volunteer_id": {"S": volunteer_id},
+                    "volunteer_label": {"S": str(volunteer_label or volunteer_id)[:48]},
                     "pickup_code": {"S": pickup_code},
                     "status": {"S": "ACTIVE"},
                     "created_at": {"N": str(int(now_epoch))},
@@ -179,25 +183,46 @@ def atomic_create_hold(
         }
     )
 
-    try:
-        client.transact_write_items(TransactItems=transact_items)
-    except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") != "TransactionCanceledException":
-            raise
-
-        reasons = exc.response.get("CancellationReasons", [])
-        if reasons and reasons[0].get("Code") == "ConditionalCheckFailed":
-            raise ShelterUnverifiedError(
-                f"Shelter {shelter_id} is missing or its heartbeat is older than cutoff {heartbeat_cutoff}"
-            ) from exc
-
-        for idx in range(1, 1 + len(bed_ids)):
-            if idx < len(reasons) and reasons[idx].get("Code") == "ConditionalCheckFailed":
+    max_attempts = 4
+    for attempt in range(1, max_attempts + 1):
+        try:
+            client.transact_write_items(TransactItems=transact_items)
+            return
+        except ClientError as exc:
+            error_code = exc.response.get("Error", {}).get("Code")
+            if error_code == "TransactionConflictException":
+                if attempt < max_attempts:
+                    time.sleep(random.uniform(0.02, 0.06) * attempt)
+                    continue
                 raise BedConflictError(
-                    f"One or more beds in {bed_ids} at {shelter_id} are unavailable"
+                    f"Concurrent transaction conflict locking {bed_ids} at {shelter_id}"
                 ) from exc
 
-        raise
+            if error_code != "TransactionCanceledException":
+                raise
+
+            reasons = exc.response.get("CancellationReasons", [])
+            if reasons and reasons[0].get("Code") == "ConditionalCheckFailed":
+                raise ShelterUnverifiedError(
+                    f"Shelter {shelter_id} is missing or its heartbeat is older than cutoff {heartbeat_cutoff}"
+                ) from exc
+
+            for idx in range(1, 1 + len(bed_ids)):
+                if idx < len(reasons) and reasons[idx].get("Code") == "ConditionalCheckFailed":
+                    raise BedConflictError(
+                        f"One or more beds in {bed_ids} at {shelter_id} are unavailable"
+                    ) from exc
+
+            has_tx_conflict = any(r.get("Code") == "TransactionConflict" for r in reasons)
+            if has_tx_conflict:
+                if attempt < max_attempts:
+                    time.sleep(random.uniform(0.02, 0.06) * attempt)
+                    continue
+                raise BedConflictError(
+                    f"Concurrent transaction conflict locking {bed_ids} at {shelter_id}"
+                ) from exc
+
+            raise
 
 
 def update_hold_execution_arn(shelter_id: str, hold_id: str, execution_arn: str) -> None:

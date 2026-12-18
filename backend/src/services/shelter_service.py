@@ -224,6 +224,24 @@ def _preferred_zone_for_beds(bed_ids: list[str], beds: list[dict[str, Any]]) -> 
     return PREFIX_TO_ZONE.get(prefix)
 
 
+def _derive_volunteer_label(caller: dict[str, Any], requested_label: Any = None) -> str:
+    """Return a clean, bounded display label for a volunteer hold without leaking secrets."""
+    if isinstance(requested_label, str):
+        printable = "".join(ch for ch in requested_label.strip() if 32 <= ord(ch) < 127)
+        cleaned = " ".join(printable.split())
+        if cleaned:
+            return cleaned[:48]
+
+    email = str(caller.get("email", "")).strip()
+    if "@" in email:
+        local = email.split("@", 1)[0].strip()
+        if local:
+            return local[:48]
+
+    user_id = str(caller.get("user_id", "")).strip()
+    return (user_id[:16] or "volunteer")[:48]
+
+
 def create_hold(
     shelter_id: str,
     bed_ids: Any,
@@ -231,6 +249,7 @@ def create_hold(
     lat: float | None = None,
     lng: float | None = None,
     demo_mode: bool = False,
+    volunteer_label: Any = None,
 ) -> tuple[int, dict[str, Any]]:
     """Validate and atomically hold 1-3 beds, returning smart fallbacks on 409 conflict."""
     if not isinstance(bed_ids, list) or not bed_ids:
@@ -258,6 +277,7 @@ def create_hold(
     hold_id = f"H-{uuid.uuid4().hex[:8]}"
     pickup_code = str(secrets.randbelow(9000) + 1000)
     volunteer_id = caller["user_id"]
+    safe_label = _derive_volunteer_label(caller, volunteer_label)
 
     try:
         shelter_repo.atomic_create_hold(
@@ -269,6 +289,7 @@ def create_hold(
             now_epoch=now_epoch,
             expires_at=expires_at,
             heartbeat_cutoff=heartbeat_cutoff,
+            volunteer_label=safe_label,
         )
     except ShelterUnverifiedError:
         partition = shelter_repo.get_shelter_partition(shelter_id)
@@ -348,6 +369,7 @@ def create_hold(
         "shelter_id": shelter_id,
         "bed_ids": cleaned_beds,
         "volunteer_id": volunteer_id,
+        "volunteer_label": safe_label,
         "pickup_code": pickup_code,
         "status": "ACTIVE",
         "created_at": now_epoch,
@@ -383,6 +405,10 @@ def get_active_holds_for_warden(shelter_id: str) -> tuple[int, dict[str, Any]]:
             "shelter_id": str(h.get("shelter_id", shelter_id)),
             "bed_ids": list(h.get("bed_ids", [])),
             "volunteer_id": str(h.get("volunteer_id", "")),
+            "volunteer_label": str(
+                h.get("volunteer_label")
+                or _derive_volunteer_label({"user_id": h.get("volunteer_id", "")})
+            ),
             "created_at": int(h.get("created_at", 0)),
             "expires_at": int(h.get("expires_at", 0)),
             "status": str(h.get("status", "ACTIVE")),

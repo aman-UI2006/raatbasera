@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { signInDemoAccount, signInWithCognito } from "../api/cognitoAuth.js";
 import { setAuthTokenGetter } from "../api/client.js";
+import { clearRouteMemory } from "./useRouteMemory.js";
 
 const STORAGE_KEY = "raatbasera_auth_v1";
 const AuthContext = createContext(null);
@@ -76,6 +77,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(() => {
     sessionStorage.removeItem(STORAGE_KEY);
+    clearRouteMemory();
     setSession(null);
   }, []);
 

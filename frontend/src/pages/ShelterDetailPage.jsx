@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { createHold, getShelterBeds } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
 import BedTile from "../components/ui/BedTile.jsx";
@@ -14,7 +14,9 @@ import { formatCountdown, useServerCountdown } from "../hooks/useServerCountdown
 export default function ShelterDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isWarden, isVolunteer } = useAuth();
+  const cameFromWarRoom = location.state?.from === "/war-room";
 
   const [selectedBeds, setSelectedBeds] = useState([]);
   const [demoMode, setDemoMode] = useState(true);
@@ -122,7 +124,12 @@ export default function ShelterDetailPage() {
             <Button size="sm" onClick={refreshNow}>
               Refresh
             </Button>
-            <Link className="rb-btn rb-btn-sm" to="/map">
+            {cameFromWarRoom && (
+              <Link className="rb-btn rb-btn-sm" to="/war-room" state={{ from: `/shelters/${id}` }}>
+                Return to War Room
+              </Link>
+            )}
+            <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: `/shelters/${id}` }}>
               Back to Map
             </Link>
           </div>
@@ -150,7 +157,11 @@ export default function ShelterDetailPage() {
               tone="info"
               title="Warden Read-Only View"
               action={
-                <Link className="rb-btn rb-btn-sm rb-btn-primary" to="/warden">
+                <Link
+                  className="rb-btn rb-btn-sm rb-btn-primary"
+                  to="/warden"
+                  state={{ from: `/shelters/${id}` }}
+                >
                   Open Warden Console
                 </Link>
               }
@@ -195,7 +206,11 @@ export default function ShelterDetailPage() {
                   <Button
                     size="sm"
                     variant="primary"
-                    onClick={() => navigate(`/shelters/${conflict.fallback.shelter_id}`)}
+                    onClick={() =>
+                      navigate(`/shelters/${conflict.fallback.shelter_id}`, {
+                        state: { from: `/shelters/${id}` },
+                      })
+                    }
                   >
                     Go to {conflict.fallback.shelter_id} ({conflict.fallback.distance_km ?? "?"} km)
                   </Button>

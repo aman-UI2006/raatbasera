@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 import { checkInHold, getActiveHolds, getShelters, sendHeartbeat } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
@@ -141,6 +142,9 @@ export default function WardenPage() {
                 <Button size="sm" onClick={handleTestRbac403}>
                   Test 403 RBAC Guard
                 </Button>
+                <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/warden" }}>
+                  Back to Map
+                </Link>
               </div>
             }
           >
@@ -214,6 +218,9 @@ export default function WardenPage() {
             <Button variant="primary" onClick={handleHeartbeat} disabled={hbBusy}>
               {hbBusy ? "Sending Heartbeat..." : "Confirm Open (2-Hr Heartbeat)"}
             </Button>
+            <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/warden" }}>
+              Back to Map
+            </Link>
           </div>
         }
       >

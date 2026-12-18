@@ -144,7 +144,7 @@ export default function MapPage() {
           btn.addEventListener(
             "click",
             () => {
-              navigate(`/shelters/${s.shelter_id}`);
+              navigate(`/shelters/${s.shelter_id}`, { state: { from: "/map" } });
             },
             { once: true }
           );
@@ -302,7 +302,11 @@ export default function MapPage() {
                   <span className="rb-muted" style={{ fontSize: "12px" }}>
                     Heartbeat: {formatHeartbeatAge(s.last_verified_at)}
                   </span>
-                  <Link className="rb-btn rb-btn-sm rb-btn-primary" to={`/shelters/${s.shelter_id}`}>
+                  <Link
+                    className="rb-btn rb-btn-sm rb-btn-primary"
+                    to={`/shelters/${s.shelter_id}`}
+                    state={{ from: "/map" }}
+                  >
                     Inspect Beds
                   </Link>
                 </div>

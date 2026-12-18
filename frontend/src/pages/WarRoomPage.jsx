@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   checkInHold,
   clearTelemetryLog,
@@ -369,9 +369,14 @@ export default function WarRoomPage() {
         title="Concurrency Race-Condition War Room"
         subtitle="Fires two real Cognito Volunteer JWTs simultaneously against DynamoDB TransactWriteItems"
         actions={
-          <Button size="sm" onClick={initializeVans} disabled={initBusy}>
-            {initBusy ? "Authenticating..." : vans ? "Re-initialize Vans" : "Initialize Sandbox Vans"}
-          </Button>
+          <div className="rb-row">
+            <Button size="sm" onClick={initializeVans} disabled={initBusy}>
+              {initBusy ? "Authenticating..." : vans ? "Re-initialize Vans" : "Initialize Sandbox Vans"}
+            </Button>
+            <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/war-room" }}>
+              Back to Map
+            </Link>
+          </div>
         }
       >
         {initErr && (
@@ -476,7 +481,9 @@ export default function WarRoomPage() {
           wardenToken={vans?.warden?.idToken}
           onCheckedIn={refreshBeds}
           onClaimFallback={(bed) => handleFallbackClaim("van1", bed)}
-          onNavigateShelter={(sid) => navigate(`/shelters/${sid}`)}
+          onNavigateShelter={(sid) =>
+            navigate(`/shelters/${sid}`, { state: { from: "/war-room" } })
+          }
         />
 
         <VanOutcomePanel
@@ -488,7 +495,9 @@ export default function WarRoomPage() {
           wardenToken={vans?.warden?.idToken}
           onCheckedIn={refreshBeds}
           onClaimFallback={(bed) => handleFallbackClaim("van2", bed)}
-          onNavigateShelter={(sid) => navigate(`/shelters/${sid}`)}
+          onNavigateShelter={(sid) =>
+            navigate(`/shelters/${sid}`, { state: { from: "/war-room" } })
+          }
         />
       </div>
 

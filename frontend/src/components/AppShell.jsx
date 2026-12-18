@@ -1,11 +1,23 @@
 import React from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
+import {
+  formatRouteLabel,
+  getPreviousValidRoute,
+  isValidAppRoute,
+} from "../hooks/useRouteMemory.js";
 import Button from "./ui/Button.jsx";
 
 export default function AppShell({ children }) {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const stateFrom = location.state?.from;
+  const returnTarget =
+    isValidAppRoute(stateFrom) && stateFrom !== location.pathname
+      ? stateFrom
+      : getPreviousValidRoute(location.pathname);
 
   const handleSignOut = () => {
     signOut();
@@ -17,25 +29,28 @@ export default function AppShell({ children }) {
       <header className="rb-topbar">
         <div className="rb-topbar-inner">
           <div className="rb-row">
-            <NavLink to="/map" className="rb-brand">
+            <NavLink to="/map" state={{ from: location.pathname }} className="rb-brand">
               <span>RaatBasera</span>
               <span className="rb-brand-code">v1</span>
             </NavLink>
             <nav className="rb-nav" aria-label="Primary navigation">
               <NavLink
                 to="/map"
+                state={{ from: location.pathname }}
                 className={({ isActive }) => `rb-nav-link ${isActive ? "active" : ""}`.trim()}
               >
                 Map
               </NavLink>
               <NavLink
                 to="/war-room"
+                state={{ from: location.pathname }}
                 className={({ isActive }) => `rb-nav-link ${isActive ? "active" : ""}`.trim()}
               >
                 War Room
               </NavLink>
               <NavLink
                 to="/warden"
+                state={{ from: location.pathname }}
                 className={({ isActive }) => `rb-nav-link ${isActive ? "active" : ""}`.trim()}
               >
                 Warden Console
@@ -58,7 +73,32 @@ export default function AppShell({ children }) {
           )}
         </div>
       </header>
-      <main className="rb-main">{children}</main>
+      <main className="rb-main">
+        {(returnTarget || location.pathname !== "/map") && (
+          <div className="rb-row" style={{ justifyContent: "space-between" }}>
+            <div className="rb-row">
+              {returnTarget && (
+                <Link
+                  className="rb-btn rb-btn-sm"
+                  to={returnTarget}
+                  state={{ from: location.pathname }}
+                >
+                  Return to {formatRouteLabel(returnTarget)}
+                </Link>
+              )}
+              {location.pathname !== "/map" && returnTarget !== "/map" && (
+                <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: location.pathname }}>
+                  Back to Map
+                </Link>
+              )}
+            </div>
+            <span className="rb-muted rb-mono" style={{ fontSize: "11px" }}>
+              Route: {location.pathname}
+            </span>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }

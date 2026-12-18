@@ -1,0 +1,150 @@
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const MAX_TELEMETRY_ENTRIES = 50;
+
+let telemetrySeq = 0;
+let telemetryEntries = [];
+const telemetryListeners = new Set();
+let defaultTokenGetter = () => "";
+
+export class ApiError extends Error {
+  constructor(status, data, message) {
+    super(message || data?.error || `HTTP ${status}`);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data || {};
+  }
+}
+
+export function setAuthTokenGetter(fn) {
+  defaultTokenGetter = typeof fn === "function" ? fn : () => "";
+}
+
+export function getTelemetryLog() {
+  return telemetryEntries;
+}
+
+export function clearTelemetryLog() {
+  telemetryEntries = [];
+  telemetryListeners.forEach((cb) => cb(telemetryEntries));
+}
+
+export function subscribeTelemetry(listener) {
+  telemetryListeners.add(listener);
+  return () => telemetryListeners.delete(listener);
+}
+
+function recordTelemetry(entry) {
+  telemetrySeq += 1;
+  telemetryEntries = [
+    { id: telemetrySeq, ...entry },
+    ...telemetryEntries,
+  ].slice(0, MAX_TELEMETRY_ENTRIES);
+  telemetryListeners.forEach((cb) => cb(telemetryEntries));
+}
+
+async function request(method, path, { body, token, publicRoute = false, note = "" } = {}) {
+  if (!API_BASE) {
+    throw new Error("VITE_API_URL is not configured");
+  }
+
+  const headers = {};
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (!publicRoute) {
+    const authToken = token !== undefined ? token : defaultTokenGetter();
+    if (authToken) {
+      headers["Authorization"] = `Bearer ${authToken}`;
+    }
+  }
+
+  const start = performance.now();
+  let status = 0;
+  try {
+    const resp = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    status = resp.status;
+    const text = await resp.text();
+    let data = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { raw: text };
+    }
+
+    const latencyMs = Math.round(performance.now() - start);
+    recordTelemetry({
+      timestamp: new Date().toLocaleTimeString(),
+      method,
+      path,
+      status,
+      latencyMs,
+      note,
+    });
+
+    if (!resp.ok) {
+      throw new ApiError(status, data, data.error || `Request failed (${status})`);
+    }
+    return data;
+  } catch (err) {
+    if (!(err instanceof ApiError)) {
+      const latencyMs = Math.round(performance.now() - start);
+      recordTelemetry({
+        timestamp: new Date().toLocaleTimeString(),
+        method,
+        path,
+        status: status || "ERR",
+        latencyMs,
+        note: note || err.message,
+      });
+    }
+    throw err;
+  }
+}
+
+export function getHealth() {
+  return request("GET", "/health", { publicRoute: true, note: "Public health check" });
+}
+
+export function getShelters({ lat, lng, token, note = "List shelters" } = {}) {
+  const qs =
+    lat !== undefined && lat !== null && lng !== undefined && lng !== null
+      ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+      : "";
+  return request("GET", `/shelters${qs}`, { token, note });
+}
+
+export function getShelterBeds(shelterId, { token, note = "Inspect bed grid" } = {}) {
+  return request("GET", `/shelters/${encodeURIComponent(shelterId)}/beds`, { token, note });
+}
+
+export function createHold(shelterId, payload, { token, note = "Hold beds" } = {}) {
+  return request("POST", `/shelters/${encodeURIComponent(shelterId)}/holds`, {
+    body: payload,
+    token,
+    note,
+  });
+}
+
+export function sendHeartbeat(shelterId, { token, note = "Warden heartbeat" } = {}) {
+  return request("POST", `/shelters/${encodeURIComponent(shelterId)}/heartbeat`, {
+    body: {},
+    token,
+    note,
+  });
+}
+
+export function getActiveHolds(shelterId, { token, note = "List active holds" } = {}) {
+  return request("GET", `/shelters/${encodeURIComponent(shelterId)}/holds`, { token, note });
+}
+
+export function checkInHold(shelterId, payload, { token, note = "Warden check-in" } = {}) {
+  return request("POST", `/shelters/${encodeURIComponent(shelterId)}/checkin`, {
+    body: payload,
+    token,
+    note,
+  });
+}

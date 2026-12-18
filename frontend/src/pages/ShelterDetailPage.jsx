@@ -1,0 +1,314 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { createHold, getShelterBeds } from "../api/client.js";
+import Banner from "../components/ui/Banner.jsx";
+import BedTile from "../components/ui/BedTile.jsx";
+import Button from "../components/ui/Button.jsx";
+import Card from "../components/ui/Card.jsx";
+import StatusTag from "../components/ui/StatusTag.jsx";
+import { ZONES, formatHeartbeatAge } from "../config/statusMap.js";
+import { useAuth } from "../hooks/useAuth.js";
+import { usePolling } from "../hooks/usePolling.js";
+import { formatCountdown, useServerCountdown } from "../hooks/useServerCountdown.js";
+
+export default function ShelterDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { isWarden, isVolunteer } = useAuth();
+
+  const [selectedBeds, setSelectedBeds] = useState([]);
+  const [demoMode, setDemoMode] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [holdResult, setHoldResult] = useState(null);
+  const [conflict, setConflict] = useState(null);
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    setSelectedBeds([]);
+    setHoldResult(null);
+    setConflict(null);
+    setActionError("");
+  }, [id]);
+
+  const fetchBeds = useCallback(
+    () => getShelterBeds(id, { note: `Poll ${id} grid` }),
+    [id]
+  );
+
+  const { data, loading, error, refreshNow } = usePolling(fetchBeds, {
+    intervalMs: 5000,
+    enabled: Boolean(id),
+  });
+
+  const shelter = data?.shelter || null;
+  const beds = data?.beds || [];
+
+  // Derive active hold belonging to current caller from either immediate POST result or server-polled bed grid
+  const myHeldBeds = beds.filter((b) => b.status === "HELD" && b.is_mine);
+  const activeHold =
+    myHeldBeds.length > 0
+      ? {
+          hold_id: myHeldBeds[0].hold_id || holdResult?.hold_id,
+          pickup_code: myHeldBeds[0].pickup_code || holdResult?.pickup_code,
+          bed_ids: myHeldBeds.map((b) => b.label),
+          expires_at: myHeldBeds[0].hold_expires_at || holdResult?.expires_at,
+        }
+      : holdResult && holdResult.shelter_id === id && holdResult.expires_at > Math.floor(Date.now() / 1000)
+      ? holdResult
+      : null;
+
+  const remainingSec = useServerCountdown(activeHold?.expires_at);
+
+  const toggleBed = (label) => {
+    setActionError("");
+    setConflict(null);
+    setSelectedBeds((prev) => {
+      if (prev.includes(label)) {
+        return prev.filter((item) => item !== label);
+      }
+      if (prev.length >= 3) {
+        setActionError("Maximum 3 beds can be held in one atomic booking.");
+        return prev;
+      }
+      return [...prev, label];
+    });
+  };
+
+  const submitHold = async (bedList) => {
+    if (!bedList.length) return;
+    setSubmitting(true);
+    setActionError("");
+    setConflict(null);
+    try {
+      const res = await createHold(
+        id,
+        {
+          bed_ids: bedList,
+          demo_mode: demoMode,
+          lat: shelter?.lat,
+          lng: shelter?.lng,
+        },
+        { note: `Hold ${bedList.join(",")} at ${id}` }
+      );
+      setHoldResult(res);
+      setSelectedBeds([]);
+      await refreshNow();
+    } catch (err) {
+      if (err.status === 409) {
+        setConflict(err.data);
+      } else {
+        setActionError(err.message || "Failed to create hold");
+      }
+      await refreshNow();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const isUnverified = shelter?.verified_status === "UNVERIFIED";
+
+  return (
+    <>
+      <Card
+        title={shelter ? `${shelter.shelter_id} — ${shelter.name}` : `Shelter ${id}`}
+        subtitle={
+          shelter
+            ? `Last heartbeat: ${formatHeartbeatAge(shelter.last_verified_at)} | Open: ${shelter.available_beds}/${shelter.total_beds}`
+            : "Loading shelter details..."
+        }
+        actions={
+          <div className="rb-row">
+            {shelter && <StatusTag status={shelter.display_status} />}
+            <Button size="sm" onClick={refreshNow}>
+              Refresh
+            </Button>
+            <Link className="rb-btn rb-btn-sm" to="/map">
+              Back to Map
+            </Link>
+          </div>
+        }
+      >
+        {error && (
+          <div style={{ marginBottom: "12px" }}>
+            <Banner tone="danger" title="Error Loading Shelter">
+              {error.message}
+            </Banner>
+          </div>
+        )}
+
+        {isUnverified && (
+          <div style={{ marginBottom: "12px" }}>
+            <Banner tone="warning" title="Shelter Unverified (Stale Heartbeat)">
+              This shelter has not confirmed capacity within the last 2 hours and cannot accept new holds until the warden sends a heartbeat.
+            </Banner>
+          </div>
+        )}
+
+        {isWarden && (
+          <div style={{ marginBottom: "12px" }}>
+            <Banner
+              tone="info"
+              title="Warden Read-Only View"
+              action={
+                <Link className="rb-btn rb-btn-sm rb-btn-primary" to="/warden">
+                  Open Warden Console
+                </Link>
+              }
+            >
+              Signed in as Wardens. Bed holds can only be created by Volunteers.
+            </Banner>
+          </div>
+        )}
+
+        {actionError && (
+          <div style={{ marginBottom: "12px" }}>
+            <Banner tone="danger" title="Hold Error">
+              {actionError}
+            </Banner>
+          </div>
+        )}
+
+        {conflict && (
+          <div style={{ marginBottom: "12px" }}>
+            <Banner
+              tone="warning"
+              title={
+                conflict.code === "SHELTER_UNVERIFIED"
+                  ? "409 Conflict — Shelter Unverified"
+                  : "409 Conflict — Bed No Longer Available"
+              }
+              action={
+                conflict.fallback_type === "SAME_SHELTER_BED" && conflict.fallback?.suggested_bed ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      const suggested = conflict.fallback.suggested_bed;
+                      setSelectedBeds([suggested]);
+                      setConflict(null);
+                      submitHold([suggested]);
+                    }}
+                  >
+                    Claim Suggested Bed ({conflict.fallback.suggested_bed})
+                  </Button>
+                ) : conflict.fallback_type === "NEAREST_SHELTER" && conflict.fallback?.shelter_id ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => navigate(`/shelters/${conflict.fallback.shelter_id}`)}
+                  >
+                    Go to {conflict.fallback.shelter_id} ({conflict.fallback.distance_km ?? "?"} km)
+                  </Button>
+                ) : null
+              }
+            >
+              <div>{conflict.error}</div>
+              {conflict.fallback_type === "SAME_SHELTER_BED" && conflict.fallback && (
+                <div className="rb-muted" style={{ fontSize: "12px", marginTop: "4px" }}>
+                  Suggested open bed in {conflict.fallback.zone} zone:{" "}
+                  <strong className="rb-mono">{conflict.fallback.suggested_bed}</strong> (all open:{" "}
+                  {conflict.fallback.available_beds?.join(", ")})
+                </div>
+              )}
+              {conflict.fallback_type === "NEAREST_SHELTER" && conflict.fallback && (
+                <div className="rb-muted" style={{ fontSize: "12px", marginTop: "4px" }}>
+                  Nearest verified shelter with open beds:{" "}
+                  <strong>
+                    {conflict.fallback.shelter_id} — {conflict.fallback.name}
+                  </strong>{" "}
+                  ({conflict.fallback.available_beds} open)
+                </div>
+              )}
+            </Banner>
+          </div>
+        )}
+
+        {activeHold && (
+          <div style={{ marginBottom: "14px" }}>
+            <Banner tone="success" title={`Active Hold Confirmed (${activeHold.hold_id})`}>
+              <div className="rb-row" style={{ marginTop: "6px" }}>
+                <div>
+                  <div className="rb-muted" style={{ fontSize: "11px" }}>
+                    4-DIGIT PICKUP CODE
+                  </div>
+                  <div className="rb-code-box">{activeHold.pickup_code}</div>
+                </div>
+                <div>
+                  <div>
+                    Beds: <strong className="rb-mono">{activeHold.bed_ids.join(", ")}</strong>
+                  </div>
+                  <div>
+                    Time remaining:{" "}
+                    <strong className="rb-mono">
+                      {remainingSec > 0 ? formatCountdown(remainingSec) : "Expired / Releasing"}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </Banner>
+          </div>
+        )}
+
+        {loading && beds.length === 0 ? (
+          <p className="rb-muted">Loading 12-bed grid...</p>
+        ) : (
+          ZONES.map((zone) => {
+            const zoneBeds = beds.filter((b) => b.zone === zone.key);
+            return (
+              <div key={zone.key} className="rb-zone-block">
+                <div className="rb-zone-title">{zone.label}</div>
+                <div className="rb-bed-grid">
+                  {zoneBeds.map((bed) => (
+                    <BedTile
+                      key={bed.label}
+                      bed={bed}
+                      selected={selectedBeds.includes(bed.label)}
+                      disabled={!isVolunteer || isUnverified || submitting}
+                      onToggle={toggleBed}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })
+        )}
+
+        {isVolunteer && (
+          <div
+            className="rb-row"
+            style={{
+              justifyContent: "space-between",
+              borderTop: "1px solid var(--border)",
+              paddingTop: "12px",
+              marginTop: "8px",
+            }}
+          >
+            <div className="rb-row">
+              <label className="rb-row" style={{ cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={demoMode}
+                  onChange={(e) => setDemoMode(e.target.checked)}
+                />
+                <span>
+                  Demo Timer ({demoMode ? "15s Demo" : "15m Prod"})
+                </span>
+              </label>
+              <span className="rb-muted" style={{ fontSize: "12px" }}>
+                Selected ({selectedBeds.length}/3):{" "}
+                <strong className="rb-mono">{selectedBeds.join(", ") || "None"}</strong>
+              </span>
+            </div>
+            <Button
+              variant="primary"
+              disabled={!selectedBeds.length || submitting || isUnverified}
+              onClick={() => submitHold(selectedBeds)}
+            >
+              {submitting ? "Locking Atomically..." : "Hold Selected Beds"}
+            </Button>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}

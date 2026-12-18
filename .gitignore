@@ -2,6 +2,7 @@
 samconfig.toml
 .env
 .env.*
+!.env.example
 *accessKeys*
 *.pem
 *.csv

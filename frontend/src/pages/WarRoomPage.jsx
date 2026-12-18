@@ -7,6 +7,7 @@ import {
   getShelterBeds,
   getShelters,
   getTelemetryLog,
+  subscribeSyncEvents,
   subscribeTelemetry,
 } from "../api/client.js";
 import { signInDemoAccount } from "../api/cognitoAuth.js";
@@ -288,6 +289,15 @@ export default function WarRoomPage() {
     enabled: Boolean((vans?.warden?.idToken || vans?.van1?.idToken) && selectedShelterId),
   });
 
+  useEffect(() => {
+    if (!selectedShelterId) return undefined;
+    return subscribeSyncEvents((evt) => {
+      if (evt.shelterId === selectedShelterId) {
+        refreshBeds();
+      }
+    });
+  }, [refreshBeds, selectedShelterId]);
+
   const beds = bedsData?.beds || [];
   const availableBeds = beds.filter((b) => b.status === "AVAILABLE");
 
@@ -301,12 +311,13 @@ export default function WarRoomPage() {
 
   const runSingleHold = async (vanKey, bedLabel) => {
     const token = vans?.[vanKey]?.idToken;
+    const volunteerLabel = vanKey === "van1" ? "Patrol Van #1" : "Patrol Van #2";
     const note = vanKey === "van1" ? "Van #1 Race" : "Van #2 Race";
     const racedShelterId = selectedShelterId;
     try {
       const data = await createHold(
         racedShelterId,
-        { bed_ids: [bedLabel], demo_mode: demoMode },
+        { bed_ids: [bedLabel], demo_mode: demoMode, volunteer_label: volunteerLabel },
         { token, note }
       );
       return { status: 200, data, racedBedId: bedLabel, racedShelterId };

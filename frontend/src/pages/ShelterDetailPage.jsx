@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { createHold, getShelterBeds } from "../api/client.js";
+import { createHold, getShelterBeds, subscribeSyncEvents } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
 import BedTile from "../components/ui/BedTile.jsx";
 import Button from "../components/ui/Button.jsx";
@@ -38,9 +38,18 @@ export default function ShelterDetailPage() {
   );
 
   const { data, loading, error, refreshNow } = usePolling(fetchBeds, {
-    intervalMs: 5000,
+    intervalMs: 4000,
     enabled: Boolean(id),
   });
+
+  useEffect(() => {
+    if (!id) return undefined;
+    return subscribeSyncEvents((evt) => {
+      if (evt.shelterId === id) {
+        refreshNow();
+      }
+    });
+  }, [id, refreshNow]);
 
   const shelter = data?.shelter || null;
   const beds = data?.beds || [];

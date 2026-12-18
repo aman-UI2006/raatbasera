@@ -1,20 +1,62 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { checkInHold, getActiveHolds, getShelters, sendHeartbeat } from "../api/client.js";
+import {
+  checkInHold,
+  getActiveHolds,
+  getShelterBeds,
+  getShelters,
+  sendHeartbeat,
+  subscribeSyncEvents,
+} from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
-import { formatHeartbeatAge } from "../config/statusMap.js";
+import { BED_STATUS_MAP, ZONES, formatHeartbeatAge } from "../config/statusMap.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
 import { formatCountdown, useServerCountdown } from "../hooks/useServerCountdown.js";
+
+function NewHoldAlertBanner({ hold, shelterId, onDismiss }) {
+  const remainingSec = useServerCountdown(hold.expires_at);
+  const callerLabel = hold.volunteer_label || hold.volunteer_id || "Patrol Van";
+
+  return (
+    <div style={{ marginBottom: "12px" }}>
+      <Banner
+        tone="warning"
+        title={`New Incoming Hold at ${shelterId} (${hold.hold_id})`}
+        action={
+          <Button size="sm" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        }
+      >
+        <div className="rb-row" style={{ gap: "14px", flexWrap: "wrap" }}>
+          <span>
+            Volunteer: <strong>{callerLabel}</strong>
+          </span>
+          <span>
+            Beds: <strong className="rb-mono">{hold.bed_ids.join(", ")}</strong>
+          </span>
+          <span>
+            Expires in:{" "}
+            <strong className="rb-mono">
+              {remainingSec > 0 ? formatCountdown(remainingSec) : "00:00 (Expiring...)"}
+            </strong>
+          </span>
+        </div>
+      </Banner>
+    </div>
+  );
+}
 
 function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
   const remainingSec = useServerCountdown(hold.expires_at);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const callerLabel = hold.volunteer_label || hold.volunteer_id || "Volunteer";
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,6 +68,7 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
         { hold_id: hold.hold_id, pickup_code: code.trim() },
         { note: `Check-in ${hold.hold_id}` }
       );
+      setCode("");
       onCheckedIn?.(res);
     } catch (error) {
       setErr(error.data?.code ? `${error.data.code}: ${error.message}` : error.message);
@@ -39,6 +82,9 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
       <div className="rb-row" style={{ justifyContent: "space-between" }}>
         <div className="rb-row">
           <strong className="rb-mono">{hold.hold_id}</strong>
+          <span>
+            From: <strong>{callerLabel}</strong>
+          </span>
           <span className="rb-mono">Beds: {hold.bed_ids.join(", ")}</span>
         </div>
         <span className="rb-mono" style={{ fontWeight: 700 }}>
@@ -62,11 +108,12 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
           inputMode="numeric"
           maxLength={4}
           required
+          aria-label={`4-digit pickup code for ${hold.hold_id}`}
           className="rb-input rb-mono"
           style={{ width: "140px" }}
           placeholder="4-digit code"
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
         />
         <Button type="submit" variant="primary" size="sm" disabled={busy || code.trim().length !== 4}>
           {busy ? "Verifying..." : "Verify & Check In"}
@@ -84,6 +131,9 @@ export default function WardenPage() {
   const [hbBusy, setHbBusy] = useState(false);
   const [hbNotice, setHbNotice] = useState("");
   const [checkInSuccess, setCheckInSuccess] = useState(null);
+  const [newHoldAlert, setNewHoldAlert] = useState(null);
+  const baselineShelterRef = useRef(null);
+  const knownHoldIdsRef = useRef(new Set());
 
   const fetchShelters = useCallback(() => getShelters({ note: "Warden shelter status" }), []);
   const { data: sheltersData, refreshNow: refreshShelters } = usePolling(fetchShelters, {
@@ -101,9 +151,56 @@ export default function WardenPage() {
     error: holdsError,
     refreshNow: refreshHolds,
   } = usePolling(fetchHolds, {
-    intervalMs: 5000,
+    intervalMs: 4000,
     enabled: isWarden && Boolean(selectedShelterId),
   });
+
+  const fetchBeds = useCallback(
+    () => getShelterBeds(selectedShelterId, { note: `Poll ${selectedShelterId} beds` }),
+    [selectedShelterId]
+  );
+  const { data: bedsData, refreshNow: refreshBeds } = usePolling(fetchBeds, {
+    intervalMs: 4000,
+    enabled: isWarden && Boolean(selectedShelterId),
+  });
+
+  useEffect(() => {
+    baselineShelterRef.current = null;
+    knownHoldIdsRef.current = new Set();
+    setNewHoldAlert(null);
+  }, [selectedShelterId]);
+
+  useEffect(() => {
+    if (!isWarden || !holdsData || holdsData.shelter_id !== selectedShelterId) return;
+    const activeHolds = holdsData.holds || [];
+    const currentIds = new Set(activeHolds.map((h) => h.hold_id));
+
+    if (baselineShelterRef.current !== selectedShelterId) {
+      baselineShelterRef.current = selectedShelterId;
+      knownHoldIdsRef.current = currentIds;
+      return;
+    }
+
+    const newlyArrived = activeHolds.filter((h) => !knownHoldIdsRef.current.has(h.hold_id));
+    if (newlyArrived.length > 0) {
+      setNewHoldAlert(newlyArrived[newlyArrived.length - 1]);
+      refreshBeds();
+      refreshShelters();
+    } else if (newHoldAlert && !currentIds.has(newHoldAlert.hold_id)) {
+      setNewHoldAlert(null);
+    }
+
+    knownHoldIdsRef.current = currentIds;
+  }, [holdsData, isWarden, newHoldAlert, refreshBeds, refreshShelters, selectedShelterId]);
+
+  useEffect(() => {
+    if (!isWarden || !selectedShelterId) return undefined;
+    return subscribeSyncEvents((evt) => {
+      if (evt.shelterId === selectedShelterId) {
+        Promise.all([refreshHolds(), refreshBeds(), refreshShelters()]);
+      }
+    });
+  }, [isWarden, refreshBeds, refreshHolds, refreshShelters, selectedShelterId]);
 
   const handleTestRbac403 = async () => {
     setRbacResult(null);
@@ -164,6 +261,7 @@ export default function WardenPage() {
   const shelters = sheltersData?.shelters || [];
   const activeShelter = shelters.find((s) => s.shelter_id === selectedShelterId) || null;
   const holds = holdsData?.holds || [];
+  const beds = bedsData?.beds || [];
 
   const handleHeartbeat = async () => {
     setHbBusy(true);
@@ -246,13 +344,24 @@ export default function WardenPage() {
 
       <Card
         title={`Incoming Holds Queue (${selectedShelterId})`}
-        subtitle="Sorted by soonest expiration; polled every 5s"
+        subtitle="Sorted by soonest expiration; polled every 4s (paused when tab is hidden)"
         actions={
-          <Button size="sm" onClick={refreshHolds}>
-            Refresh Queue
+          <Button
+            size="sm"
+            onClick={() => Promise.all([refreshHolds(), refreshBeds(), refreshShelters()])}
+          >
+            Refresh Queue & Beds
           </Button>
         }
       >
+        {newHoldAlert && (
+          <NewHoldAlertBanner
+            hold={newHoldAlert}
+            shelterId={selectedShelterId}
+            onDismiss={() => setNewHoldAlert(null)}
+          />
+        )}
+
         {checkInSuccess && (
           <div style={{ marginBottom: "12px" }}>
             <Banner tone="success" title={`Checked In (${checkInSuccess.hold_id})`}>
@@ -286,11 +395,61 @@ export default function WardenPage() {
                 shelterId={selectedShelterId}
                 onCheckedIn={async (res) => {
                   setCheckInSuccess(res);
-                  await Promise.all([refreshHolds(), refreshShelters()]);
+                  if (newHoldAlert?.hold_id === res.hold_id) {
+                    setNewHoldAlert(null);
+                  }
+                  await Promise.all([refreshHolds(), refreshBeds(), refreshShelters()]);
                 }}
               />
             ))}
           </div>
+        )}
+      </Card>
+
+      <Card
+        title={`Live Bed Grid (${selectedShelterId})`}
+        subtitle="Symbolic bed state refreshed on poll (4s) and immediately upon check-in (pickup codes stay hidden)"
+      >
+        {beds.length === 0 ? (
+          <p className="rb-muted" style={{ margin: 0 }}>
+            Loading bed statuses...
+          </p>
+        ) : (
+          ZONES.map((zone) => {
+            const zoneBeds = beds.filter((b) => b.zone === zone.key);
+            return (
+              <div key={zone.key} className="rb-zone-block">
+                <div className="rb-zone-title">{zone.label}</div>
+                <div className="rb-bed-grid">
+                  {zoneBeds.map((bed) => {
+                    const meta = BED_STATUS_MAP[bed.status] || BED_STATUS_MAP.OCCUPIED;
+                    return (
+                      <div
+                        key={bed.label}
+                        className="rb-bed-tile"
+                        style={{
+                          cursor: "default",
+                          color: "var(--text-primary)",
+                          backgroundColor: meta.cssBg,
+                          borderColor: meta.cssColor,
+                        }}
+                      >
+                        <div className="rb-bed-top">
+                          <span>{bed.label}</span>
+                          <span style={{ color: meta.cssColor }} aria-hidden="true">
+                            {meta.symbol}
+                          </span>
+                        </div>
+                        <div className="rb-bed-sub">
+                          {bed.status === "HELD" && bed.hold_id ? `Held (${bed.hold_id})` : meta.label}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
         )}
       </Card>
     </>

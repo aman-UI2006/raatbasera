@@ -5,6 +5,31 @@ let telemetrySeq = 0;
 let telemetryEntries = [];
 const telemetryListeners = new Set();
 let defaultTokenGetter = () => "";
+const syncChannel =
+  typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("raatbasera-sync") : null;
+const localSyncListeners = new Set();
+
+export function publishSyncEvent(type, shelterId, detail = {}) {
+  const evt = { type, shelterId, detail, ts: Date.now() };
+  localSyncListeners.forEach((cb) => cb(evt));
+  try {
+    syncChannel?.postMessage(evt);
+  } catch {
+    // Ignore closed channel errors
+  }
+}
+
+export function subscribeSyncEvents(listener) {
+  localSyncListeners.add(listener);
+  const onMessage = (message) => {
+    if (message?.data) listener(message.data);
+  };
+  syncChannel?.addEventListener("message", onMessage);
+  return () => {
+    localSyncListeners.delete(listener);
+    syncChannel?.removeEventListener("message", onMessage);
+  };
+}
 
 export class ApiError extends Error {
   constructor(status, data, message) {
@@ -121,30 +146,39 @@ export function getShelterBeds(shelterId, { token, note = "Inspect bed grid" } =
   return request("GET", `/shelters/${encodeURIComponent(shelterId)}/beds`, { token, note });
 }
 
-export function createHold(shelterId, payload, { token, note = "Hold beds" } = {}) {
-  return request("POST", `/shelters/${encodeURIComponent(shelterId)}/holds`, {
+export async function createHold(shelterId, payload, { token, note = "Hold beds" } = {}) {
+  const data = await request("POST", `/shelters/${encodeURIComponent(shelterId)}/holds`, {
     body: payload,
     token,
     note,
   });
+  publishSyncEvent("HOLD_CREATED", shelterId, { hold_id: data.hold_id, bed_ids: data.bed_ids });
+  return data;
 }
 
-export function sendHeartbeat(shelterId, { token, note = "Warden heartbeat" } = {}) {
-  return request("POST", `/shelters/${encodeURIComponent(shelterId)}/heartbeat`, {
+export async function sendHeartbeat(shelterId, { token, note = "Warden heartbeat" } = {}) {
+  const data = await request("POST", `/shelters/${encodeURIComponent(shelterId)}/heartbeat`, {
     body: {},
     token,
     note,
   });
+  publishSyncEvent("HEARTBEAT", shelterId, { last_verified_at: data.last_verified_at });
+  return data;
 }
 
 export function getActiveHolds(shelterId, { token, note = "List active holds" } = {}) {
   return request("GET", `/shelters/${encodeURIComponent(shelterId)}/holds`, { token, note });
 }
 
-export function checkInHold(shelterId, payload, { token, note = "Warden check-in" } = {}) {
-  return request("POST", `/shelters/${encodeURIComponent(shelterId)}/checkin`, {
+export async function checkInHold(shelterId, payload, { token, note = "Warden check-in" } = {}) {
+  const data = await request("POST", `/shelters/${encodeURIComponent(shelterId)}/checkin`, {
     body: payload,
     token,
     note,
   });
+  publishSyncEvent("CHECKIN_COMPLETED", shelterId, {
+    hold_id: data.hold_id,
+    bed_ids: data.bed_ids,
+  });
+  return data;
 }

@@ -9,15 +9,16 @@ import {
 import Button from "./ui/Button.jsx";
 
 export default function AppShell({ children }) {
-  const { user, signOut } = useAuth();
+  const { user, isWarden, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const stateFrom = location.state?.from;
-  const returnTarget =
+  const candidateReturn =
     isValidAppRoute(stateFrom) && stateFrom !== location.pathname
       ? stateFrom
       : getPreviousValidRoute(location.pathname);
+  const returnTarget = candidateReturn === "/warden" && !isWarden ? null : candidateReturn;
 
   const handleSignOut = () => {
     signOut();
@@ -48,13 +49,15 @@ export default function AppShell({ children }) {
               >
                 War Room
               </NavLink>
-              <NavLink
-                to="/warden"
-                state={{ from: location.pathname }}
-                className={({ isActive }) => `rb-nav-link ${isActive ? "active" : ""}`.trim()}
-              >
-                Warden Console
-              </NavLink>
+              {isWarden && (
+                <NavLink
+                  to="/warden"
+                  state={{ from: location.pathname }}
+                  className={({ isActive }) => `rb-nav-link ${isActive ? "active" : ""}`.trim()}
+                >
+                  Warden Console
+                </NavLink>
+              )}
             </nav>
           </div>
 

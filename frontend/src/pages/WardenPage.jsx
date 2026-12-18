@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import {
   checkInHold,
   getActiveHolds,
@@ -124,7 +124,7 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
 }
 
 export default function WardenPage() {
-  const { isWarden, signInDemo, user } = useAuth();
+  const { authMode, isWarden, signInDemo, user } = useAuth();
   const [selectedShelterId, setSelectedShelterId] = useState("SH-01");
   const [switching, setSwitching] = useState(false);
   const [rbacResult, setRbacResult] = useState(null);
@@ -222,6 +222,9 @@ export default function WardenPage() {
   };
 
   if (!isWarden) {
+    if (authMode !== "sandbox") {
+      return <Navigate to="/map" replace />;
+    }
     return (
       <Card
         title="Warden Operations Console — RBAC Protected"

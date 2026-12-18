@@ -94,7 +94,7 @@ function RootRedirect() {
 }
 
 function RouteRecoveryPage() {
-  const { isAuthenticated, landingRoute } = useAuth();
+  const { isAuthenticated, landingRoute, isWarden } = useAuth();
   const location = useLocation();
   const lastRoute = getLastValidRoute();
   const fallbackTarget = lastRoute || landingRoute || "/map";
@@ -122,9 +122,11 @@ function RouteRecoveryPage() {
               <Link className="rb-btn" to="/war-room">
                 Open War Room
               </Link>
-              <Link className="rb-btn" to="/warden">
-                Open Warden Console
-              </Link>
+              {isWarden && (
+                <Link className="rb-btn" to="/warden">
+                  Open Warden Console
+                </Link>
+              )}
             </>
           ) : (
             <Link className="rb-btn rb-btn-primary" to="/login">

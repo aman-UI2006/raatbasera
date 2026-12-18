@@ -15,6 +15,8 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import { formatHeartbeatAge } from "../config/statusMap.js";
+import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
 import { formatCountdown, useServerCountdown } from "../hooks/useServerCountdown.js";
 
@@ -25,6 +27,7 @@ function VanOutcomePanel({
   currentShelterId,
   privacyCheck,
   wardenToken,
+  showWardenActions = true,
   onCheckedIn,
   onClaimFallback,
   onNavigateShelter,
@@ -37,7 +40,8 @@ function VanOutcomePanel({
       ? beds.find((b) => b.label === racedBedId) || null
       : null;
   const canCheckIn = Boolean(
-    isWinner &&
+    showWardenActions &&
+      isWinner &&
       wardenToken &&
       racedLiveBed &&
       racedLiveBed.status === "HELD" &&
@@ -143,7 +147,7 @@ function VanOutcomePanel({
               Status: <strong>{checkedInInfo.status}</strong> | StopExecution:{" "}
               <strong>{String(checkedInInfo.timer_stopped)}</strong>
             </Banner>
-          ) : (
+          ) : showWardenActions ? (
             <div className="rb-row">
               <Button
                 variant="primary"
@@ -156,6 +160,12 @@ function VanOutcomePanel({
               <span className="rb-muted" style={{ fontSize: "12px" }}>
                 Or wait 15s to watch Step Functions auto-release back to ○ AVAILABLE.
               </span>
+            </div>
+          ) : (
+            <div className="rb-muted" style={{ fontSize: "12px" }}>
+              Handoff required: share Hold ID <strong className="rb-mono">{outcome.data.hold_id}</strong> &amp; code{" "}
+              <strong className="rb-mono">{outcome.data.pickup_code}</strong> with a shelter Warden (only a{" "}
+              <strong>Wardens</strong> account can run <code>POST /checkin</code>).
             </div>
           )}
         </div>
@@ -217,6 +227,8 @@ function VanOutcomePanel({
 
 export default function WarRoomPage() {
   const navigate = useNavigate();
+  const { authMode, idToken, isVolunteer, user } = useAuth();
+  const isSandbox = authMode === "sandbox";
 
   const [vans, setVans] = useState(null);
   const [initBusy, setInitBusy] = useState(false);
@@ -240,6 +252,7 @@ export default function WarRoomPage() {
   }, []);
 
   const initializeVans = useCallback(async () => {
+    if (!isSandbox) return;
     const reqId = ++initSeqRef.current;
     setInitBusy(true);
     setInitErr("");
@@ -269,24 +282,49 @@ export default function WarRoomPage() {
         setInitBusy(false);
       }
     }
-  }, []);
+  }, [isSandbox]);
 
   useEffect(() => {
-    initializeVans();
-  }, [initializeVans]);
+    if (isSandbox) {
+      initializeVans();
+      return undefined;
+    }
+    if (!idToken) return undefined;
+    let active = true;
+    setVans(null);
+    setInitBusy(false);
+    setInitErr("");
+    getShelters({ token: idToken, note: "War Room load shelters" })
+      .then((listRes) => {
+        if (!active) return;
+        const verified = (listRes.shelters || []).filter((s) => s.verified_status === "VERIFIED");
+        setShelters(verified);
+        if (verified.length > 0 && !verified.some((s) => s.shelter_id === "SH-01")) {
+          setSelectedShelterId(verified[0].shelter_id);
+        }
+      })
+      .catch((err) => {
+        if (active) setInitErr(err.message || "Failed to load shelters");
+      });
+    return () => {
+      active = false;
+    };
+  }, [idToken, initializeVans, isSandbox]);
+
+  const activePollToken = isSandbox ? vans?.warden?.idToken || vans?.van1?.idToken : idToken;
 
   const fetchSelectedBeds = useCallback(
     () =>
       getShelterBeds(selectedShelterId, {
-        token: vans?.warden?.idToken || vans?.van1?.idToken,
+        token: activePollToken,
         note: `War Room poll ${selectedShelterId}`,
       }),
-    [selectedShelterId, vans?.warden?.idToken, vans?.van1?.idToken]
+    [activePollToken, selectedShelterId]
   );
 
   const { data: bedsData, refreshNow: refreshBeds } = usePolling(fetchSelectedBeds, {
     intervalMs: 4000,
-    enabled: Boolean((vans?.warden?.idToken || vans?.van1?.idToken) && selectedShelterId),
+    enabled: Boolean(activePollToken && selectedShelterId),
   });
 
   useEffect(() => {
@@ -310,9 +348,19 @@ export default function WarRoomPage() {
   }, [availableBeds, selectedBed]);
 
   const runSingleHold = async (vanKey, bedLabel) => {
-    const token = vans?.[vanKey]?.idToken;
-    const volunteerLabel = vanKey === "van1" ? "Patrol Van #1" : "Patrol Van #2";
-    const note = vanKey === "van1" ? "Van #1 Race" : "Van #2 Race";
+    const token = isSandbox ? vans?.[vanKey]?.idToken : idToken;
+    const volunteerLabel = isSandbox
+      ? vanKey === "van1"
+        ? "Patrol Van #1"
+        : "Patrol Van #2"
+      : user?.email?.split("@")[0] || "Volunteer";
+    const note = isSandbox
+      ? vanKey === "van1"
+        ? "Van #1 Race"
+        : "Van #2 Race"
+      : vanKey === "van1"
+      ? "Own-Session Race #1"
+      : "Own-Session Race #2";
     const racedShelterId = selectedShelterId;
     try {
       const data = await createHold(
@@ -333,7 +381,10 @@ export default function WarRoomPage() {
   };
 
   const fireRace = async () => {
-    if (!vans || !selectedBed) return;
+    if (!selectedBed) return;
+    if (isSandbox && !vans) return;
+    if (!isSandbox && (!idToken || !isVolunteer)) return;
+
     setRacing(true);
     setVan1Outcome(null);
     setVan2Outcome(null);
@@ -347,17 +398,19 @@ export default function WarRoomPage() {
     setVan1Outcome(res1);
     setVan2Outcome(res2);
 
-    const loserKey = res1.status === 409 ? "van1" : res2.status === 409 ? "van2" : null;
-    if (loserKey) {
-      try {
-        const loserGrid = await getShelterBeds(selectedShelterId, {
-          token: vans[loserKey].idToken,
-          note: `${loserKey === "van1" ? "Van #1" : "Van #2"} privacy check`,
-        });
-        const targetBedState = loserGrid.beds.find((b) => b.label === selectedBed) || null;
-        setPrivacyInfo({ vanKey: loserKey, bed: targetBedState });
-      } catch {
-        // telemetry already records any error
+    if (isSandbox) {
+      const loserKey = res1.status === 409 ? "van1" : res2.status === 409 ? "van2" : null;
+      if (loserKey) {
+        try {
+          const loserGrid = await getShelterBeds(selectedShelterId, {
+            token: vans[loserKey].idToken,
+            note: `${loserKey === "van1" ? "Van #1" : "Van #2"} privacy check`,
+          });
+          const targetBedState = loserGrid.beds.find((b) => b.label === selectedBed) || null;
+          setPrivacyInfo({ vanKey: loserKey, bed: targetBedState });
+        } catch {
+          // telemetry already records any error
+        }
       }
     }
 
@@ -373,17 +426,24 @@ export default function WarRoomPage() {
   };
 
   const liveTargetBed = beds.find((b) => b.label === selectedBed) || null;
+  const activeShelter = bedsData?.shelter || null;
 
   return (
     <>
       <Card
-        title="Concurrency Race-Condition War Room"
-        subtitle="Fires two real Cognito Volunteer JWTs simultaneously against DynamoDB TransactWriteItems"
+        title={isSandbox ? "Concurrency Race-Condition War Room" : "Own-Session Contention & Live Telemetry"}
+        subtitle={
+          isSandbox
+            ? "Fires two real Cognito Volunteer JWTs simultaneously against DynamoDB TransactWriteItems"
+            : "Uses your authenticated Cognito session only — no demo credentials or Warden impersonation"
+        }
         actions={
           <div className="rb-row">
-            <Button size="sm" onClick={initializeVans} disabled={initBusy}>
-              {initBusy ? "Authenticating..." : vans ? "Re-initialize Vans" : "Initialize Sandbox Vans"}
-            </Button>
+            {isSandbox && (
+              <Button size="sm" onClick={initializeVans} disabled={initBusy}>
+                {initBusy ? "Authenticating..." : vans ? "Re-initialize Vans" : "Initialize Sandbox Vans"}
+              </Button>
+            )}
             <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/war-room" }}>
               Back to Map
             </Link>
@@ -459,20 +519,49 @@ export default function WarRoomPage() {
             </label>
           </div>
 
-          <Button
-            variant="primary"
-            disabled={!vans || !selectedBed || availableBeds.length === 0 || racing}
-            onClick={fireRace}
-          >
-            {racing ? "Firing Simultaneous Hold..." : "Fire Same-Millisecond Race (Van #1 vs Van #2)"}
-          </Button>
+          {(isSandbox || isVolunteer) && (
+            <Button
+              variant="primary"
+              disabled={
+                (isSandbox ? !vans : !idToken || !isVolunteer) ||
+                !selectedBed ||
+                availableBeds.length === 0 ||
+                racing
+              }
+              onClick={fireRace}
+            >
+              {racing
+                ? "Firing Simultaneous Hold..."
+                : isSandbox
+                ? "Fire Same-Millisecond Race (Van #1 vs Van #2)"
+                : "Test Own-Session 409 Contention (2 Parallel POST /holds)"}
+            </Button>
+          )}
         </div>
 
-        <div className="rb-row" style={{ fontSize: "12px" }}>
-          <StatusTag
-            status={vans ? "VERIFIED" : "UNVERIFIED"}
-            text={vans ? "3 Cognito JWTs Ready (Van #1, Van #2, Warden)" : "Initializing Cognito JWTs..."}
-          />
+        <div className="rb-row" style={{ fontSize: "12px", flexWrap: "wrap" }}>
+          {isSandbox ? (
+            <StatusTag
+              status={vans ? "VERIFIED" : "UNVERIFIED"}
+              text={vans ? "3 Cognito JWTs Ready (Van #1, Van #2, Warden)" : "Initializing Cognito JWTs..."}
+            />
+          ) : (
+            <StatusTag
+              status={idToken ? "VERIFIED" : "UNVERIFIED"}
+              text={`Real Session Telemetry (${user?.email || "Authenticated"} — ${
+                user?.groups?.join(", ") || "No group"
+              })`}
+            />
+          )}
+          {activeShelter && (
+            <span className="rb-muted">
+              {activeShelter.shelter_id}:{" "}
+              <strong>
+                {activeShelter.available_beds}/{activeShelter.total_beds} open
+              </strong>{" "}
+              (heartbeat {formatHeartbeatAge(activeShelter.last_verified_at)})
+            </span>
+          )}
           {liveTargetBed && (
             <span className="rb-muted">
               Selected bed <strong className="rb-mono">{liveTargetBed.label}</strong> is currently{" "}
@@ -482,35 +571,59 @@ export default function WarRoomPage() {
         </div>
       </Card>
 
-      <div className="rb-grid-2">
-        <VanOutcomePanel
-          title="Van #1 (volunteer-demo@raatbasera.in)"
-          outcome={van1Outcome}
-          beds={beds}
-          currentShelterId={selectedShelterId}
-          privacyCheck={privacyInfo.vanKey === "van1" ? privacyInfo.bed : null}
-          wardenToken={vans?.warden?.idToken}
-          onCheckedIn={refreshBeds}
-          onClaimFallback={(bed) => handleFallbackClaim("van1", bed)}
-          onNavigateShelter={(sid) =>
-            navigate(`/shelters/${sid}`, { state: { from: "/war-room" } })
-          }
-        />
+      {!isSandbox && !isVolunteer ? (
+        <Card title="Read-Only Shelter Bed Snapshot" subtitle="Only Volunteers accounts can dispatch holds">
+          <div className="rb-row" style={{ flexWrap: "wrap" }}>
+            {beds.map((b) => (
+              <StatusTag
+                key={b.label}
+                status={b.status}
+                text={`${b.label}: ${b.status}`}
+              />
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <div className="rb-grid-2">
+          <VanOutcomePanel
+            title={
+              isSandbox
+                ? "Van #1 (volunteer-demo@raatbasera.in)"
+                : `Request #1 (${user?.email || "Your Session"})`
+            }
+            outcome={van1Outcome}
+            beds={beds}
+            currentShelterId={selectedShelterId}
+            privacyCheck={isSandbox && privacyInfo.vanKey === "van1" ? privacyInfo.bed : null}
+            wardenToken={isSandbox ? vans?.warden?.idToken : null}
+            showWardenActions={isSandbox}
+            onCheckedIn={refreshBeds}
+            onClaimFallback={(bed) => handleFallbackClaim("van1", bed)}
+            onNavigateShelter={(sid) =>
+              navigate(`/shelters/${sid}`, { state: { from: "/war-room" } })
+            }
+          />
 
-        <VanOutcomePanel
-          title="Van #2 (volunteer2-demo@raatbasera.in)"
-          outcome={van2Outcome}
-          beds={beds}
-          currentShelterId={selectedShelterId}
-          privacyCheck={privacyInfo.vanKey === "van2" ? privacyInfo.bed : null}
-          wardenToken={vans?.warden?.idToken}
-          onCheckedIn={refreshBeds}
-          onClaimFallback={(bed) => handleFallbackClaim("van2", bed)}
-          onNavigateShelter={(sid) =>
-            navigate(`/shelters/${sid}`, { state: { from: "/war-room" } })
-          }
-        />
-      </div>
+          <VanOutcomePanel
+            title={
+              isSandbox
+                ? "Van #2 (volunteer2-demo@raatbasera.in)"
+                : `Request #2 (${user?.email || "Your Session"})`
+            }
+            outcome={van2Outcome}
+            beds={beds}
+            currentShelterId={selectedShelterId}
+            privacyCheck={isSandbox && privacyInfo.vanKey === "van2" ? privacyInfo.bed : null}
+            wardenToken={isSandbox ? vans?.warden?.idToken : null}
+            showWardenActions={isSandbox}
+            onCheckedIn={refreshBeds}
+            onClaimFallback={(bed) => handleFallbackClaim("van2", bed)}
+            onNavigateShelter={(sid) =>
+              navigate(`/shelters/${sid}`, { state: { from: "/war-room" } })
+            }
+          />
+        </div>
+      )}
 
       <Card
         title="Live AWS Telemetry Log"

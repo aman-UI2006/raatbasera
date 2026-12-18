@@ -33,8 +33,9 @@ export default function MapPage() {
     lng: DELHI_NCR_PRESETS[0].lng,
     label: DELHI_NCR_PRESETS[0].label,
   });
-  const [geoNotice, setGeoNotice] = useState("");
-  const [locating, setLocating] = useState(false);
+  const [geoState, setGeoState] = useState("idle");
+  const [originSource, setOriginSource] = useState("preset");
+  const [geoMeta, setGeoMeta] = useState({ accuracyM: null, timestamp: "", message: "" });
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -160,57 +161,127 @@ export default function MapPage() {
     }
   }, [shelters, location.lat, location.lng, location.label, navigate]);
 
-  const handlePresetChange = (e) => {
-    const id = e.target.value;
-    setSelectedPreset(id);
-    const preset = DELHI_NCR_PRESETS.find((p) => p.id === id) || DEFAULT_CENTER;
-    setGeoNotice("");
+  const applyLandmarkPreset = (presetId) => {
+    const resolvedId = presetId || DELHI_NCR_PRESETS[0].id;
+    const preset = DELHI_NCR_PRESETS.find((p) => p.id === resolvedId) || DELHI_NCR_PRESETS[0];
+    setSelectedPreset(preset.id);
+    setGeoState("idle");
+    setOriginSource("preset");
+    setGeoMeta({ accuracyM: null, timestamp: "", message: "" });
     shouldRecenterRef.current = true;
     setLocation({ lat: preset.lat, lng: preset.lng, label: preset.label });
   };
 
+  const handlePresetChange = (e) => {
+    applyLandmarkPreset(e.target.value);
+  };
+
+  const handleUseSelectedLandmark = () => {
+    applyLandmarkPreset(selectedPreset || DELHI_NCR_PRESETS[0].id);
+  };
+
   const handleUseMyLocation = () => {
-    setGeoNotice("");
     if (!navigator.geolocation) {
-      setGeoNotice("Browser geolocation unavailable. Using Delhi-NCR default.");
+      setGeoState("unavailable");
+      setOriginSource("fallback");
+      setGeoMeta({
+        accuracyM: null,
+        timestamp: "",
+        message: "Browser geolocation API is unavailable. Using Delhi-NCR Center fallback.",
+      });
       shouldRecenterRef.current = true;
       setLocation({ lat: DEFAULT_CENTER.lat, lng: DEFAULT_CENTER.lng, label: DEFAULT_CENTER.label });
       return;
     }
 
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        const lat = Number(pos.coords.latitude.toFixed(4));
-        const lng = Number(pos.coords.longitude.toFixed(4));
-        if (!isWithinDelhiNcr(lat, lng)) {
-          setGeoNotice(
-            `Detected location (${lat}, ${lng}) is outside the 50 km Delhi-NCR patrol zone. Showing Delhi-NCR default.`
-          );
-          shouldRecenterRef.current = true;
-          setLocation({
-            lat: DEFAULT_CENTER.lat,
-            lng: DEFAULT_CENTER.lng,
-            label: DEFAULT_CENTER.label,
-          });
-          return;
-        }
-        setSelectedPreset("");
-        shouldRecenterRef.current = true;
-        setLocation({ lat, lng, label: `GPS (${lat}, ${lng})` });
-      },
-      () => {
-        setLocating(false);
-        setGeoNotice("Location permission denied or timed out. Falling back to Delhi-NCR default.");
+    setGeoState("requesting");
+    setGeoMeta({
+      accuracyM: null,
+      timestamp: "",
+      message: "Requesting high-accuracy GPS fix...",
+    });
+
+    const onSuccess = (pos) => {
+      const lat = Number(pos.coords.latitude.toFixed(4));
+      const lng = Number(pos.coords.longitude.toFixed(4));
+      const accuracyM = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
+      const timestamp = new Date(pos.timestamp || Date.now()).toLocaleTimeString();
+      setGeoState("granted");
+
+      if (!isWithinDelhiNcr(lat, lng)) {
+        setOriginSource("fallback");
+        setGeoMeta({
+          accuracyM,
+          timestamp,
+          message: `GPS fix (${lat}, ${lng}${accuracyM ? `, ±${accuracyM}m` : ""} at ${timestamp}) is outside the 50 km Delhi-NCR patrol zone. Showing Delhi-NCR Center fallback.`,
+        });
         shouldRecenterRef.current = true;
         setLocation({
           lat: DEFAULT_CENTER.lat,
           lng: DEFAULT_CENTER.lng,
           label: DEFAULT_CENTER.label,
         });
+        return;
+      }
+
+      setOriginSource("gps");
+      setGeoMeta({
+        accuracyM,
+        timestamp,
+        message: `Live GPS locked (${lat}, ${lng}${accuracyM ? `, ±${accuracyM}m` : ""} at ${timestamp}).`,
+      });
+      setSelectedPreset("");
+      shouldRecenterRef.current = true;
+      setLocation({ lat, lng, label: `Live GPS (±${accuracyM ?? "?"}m)` });
+    };
+
+    const fallbackToDefault = (nextState, message) => {
+      setGeoState(nextState);
+      setOriginSource("fallback");
+      setGeoMeta({ accuracyM: null, timestamp: "", message });
+      shouldRecenterRef.current = true;
+      setLocation({
+        lat: DEFAULT_CENTER.lat,
+        lng: DEFAULT_CENTER.lng,
+        label: DEFAULT_CENTER.label,
+      });
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      onSuccess,
+      (firstErr) => {
+        if (firstErr?.code === 1) {
+          fallbackToDefault(
+            "denied",
+            "Location permission was denied. Using Delhi-NCR Center fallback."
+          );
+          return;
+        }
+        // Retry once with coarse/cached accuracy when high-accuracy times out or is unavailable
+        navigator.geolocation.getCurrentPosition(
+          onSuccess,
+          (secondErr) => {
+            if (secondErr?.code === 1) {
+              fallbackToDefault(
+                "denied",
+                "Location permission was denied. Using Delhi-NCR Center fallback."
+              );
+            } else if (secondErr?.code === 3) {
+              fallbackToDefault(
+                "timeout",
+                "GPS request timed out after high-accuracy and standard retries. Using Delhi-NCR Center fallback."
+              );
+            } else {
+              fallbackToDefault(
+                "unavailable",
+                "Device position is currently unavailable. Using Delhi-NCR Center fallback."
+              );
+            }
+          },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+        );
       },
-      { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
     );
   };
 
@@ -228,7 +299,7 @@ export default function MapPage() {
               onChange={handlePresetChange}
             >
               <option value="" disabled>
-                Custom GPS Location
+                Live GPS Location
               </option>
               {DELHI_NCR_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -236,17 +307,51 @@ export default function MapPage() {
                 </option>
               ))}
             </select>
-            <Button onClick={handleUseMyLocation} disabled={locating}>
-              {locating ? "Locating..." : "Use My Location"}
+            <Button onClick={handleUseSelectedLandmark} disabled={geoState === "requesting"}>
+              Use Selected Landmark
+            </Button>
+            <Button onClick={handleUseMyLocation} disabled={geoState === "requesting"}>
+              {geoState === "requesting"
+                ? "Locating..."
+                : geoState === "denied" || geoState === "timeout" || geoState === "unavailable"
+                ? "Retry GPS"
+                : "Use My Location"}
             </Button>
             <Button onClick={refreshNow}>Refresh</Button>
           </div>
         }
       >
-        {geoNotice && (
+        {(geoMeta.message || originSource === "gps") && (
           <div style={{ marginBottom: "12px" }}>
-            <Banner tone="info" title="Location Fallback">
-              {geoNotice}
+            <Banner
+              tone={
+                originSource === "gps"
+                  ? "success"
+                  : geoState === "requesting"
+                  ? "info"
+                  : "warning"
+              }
+              title={
+                originSource === "gps"
+                  ? `GPS Active (accuracy: ±${geoMeta.accuracyM ?? "?"}m, ${geoMeta.timestamp})`
+                  : geoState === "requesting"
+                  ? "Locating Device..."
+                  : `GPS Fallback (${geoState})`
+              }
+              action={
+                originSource === "fallback" ? (
+                  <div className="rb-row">
+                    <Button size="sm" onClick={handleUseMyLocation}>
+                      Retry GPS
+                    </Button>
+                    <Button size="sm" variant="primary" onClick={handleUseSelectedLandmark}>
+                      Use Selected Landmark
+                    </Button>
+                  </div>
+                ) : null
+              }
+            >
+              {geoMeta.message}
             </Banner>
           </div>
         )}
@@ -263,7 +368,8 @@ export default function MapPage() {
             <div ref={mapContainerRef} className="rb-map-box" />
             <div className="rb-row" style={{ marginTop: "8px", justifyContent: "space-between" }}>
               <span className="rb-muted" style={{ fontSize: "12px" }}>
-                Origin: <strong>{location.label}</strong> ({location.lat}, {location.lng})
+                Origin ({originSource}): <strong>{location.label}</strong> ({location.lat}, {location.lng}) | GPS:{" "}
+                <strong className="rb-mono">{geoState}</strong>
               </span>
               <div className="rb-row">
                 <StatusTag status="VERIFIED" />

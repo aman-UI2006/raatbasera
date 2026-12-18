@@ -24,6 +24,7 @@ export default function ShelterDetailPage() {
   const [holdResult, setHoldResult] = useState(null);
   const [conflict, setConflict] = useState(null);
   const [actionError, setActionError] = useState("");
+  const [copiedHandoff, setCopiedHandoff] = useState(false);
 
   useEffect(() => {
     setSelectedBeds([]);
@@ -69,6 +70,28 @@ export default function ShelterDetailPage() {
       : null;
 
   const remainingSec = useServerCountdown(activeHold?.expires_at);
+
+  const handleCopyHandoff = async () => {
+    if (!activeHold) return;
+    const expiresLabel = activeHold.expires_at
+      ? new Date(activeHold.expires_at * 1000).toLocaleTimeString()
+      : "N/A";
+    const summary = [
+      "RaatBasera Hold Handoff",
+      `Shelter: ${id}`,
+      `Hold ID: ${activeHold.hold_id}`,
+      `Beds: ${activeHold.bed_ids.join(", ")}`,
+      `Pickup Code: ${activeHold.pickup_code}`,
+      `Expires At: ${expiresLabel} (epoch ${activeHold.expires_at})`,
+    ].join(" | ");
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopiedHandoff(true);
+      setTimeout(() => setCopiedHandoff(false), 2000);
+    } catch {
+      setActionError("Clipboard copy unavailable — share the Hold ID and 4-digit pickup code manually.");
+    }
+  };
 
   const toggleBed = (label) => {
     setActionError("");
@@ -249,7 +272,15 @@ export default function ShelterDetailPage() {
 
         {activeHold && (
           <div style={{ marginBottom: "14px" }}>
-            <Banner tone="success" title={`Active Hold Confirmed (${activeHold.hold_id})`}>
+            <Banner
+              tone="success"
+              title={`Active Hold Confirmed (${activeHold.hold_id})`}
+              action={
+                <Button size="sm" variant="primary" onClick={handleCopyHandoff}>
+                  {copiedHandoff ? "Copied!" : "Copy Handoff Summary"}
+                </Button>
+              }
+            >
               <div className="rb-row" style={{ marginTop: "6px" }}>
                 <div>
                   <div className="rb-muted" style={{ fontSize: "11px" }}>
@@ -259,13 +290,26 @@ export default function ShelterDetailPage() {
                 </div>
                 <div>
                   <div>
-                    Beds: <strong className="rb-mono">{activeHold.bed_ids.join(", ")}</strong>
+                    Shelter: <strong className="rb-mono">{id}</strong> | Hold ID:{" "}
+                    <strong className="rb-mono">{activeHold.hold_id}</strong> | Beds:{" "}
+                    <strong className="rb-mono">{activeHold.bed_ids.join(", ")}</strong>
                   </div>
                   <div>
                     Time remaining:{" "}
                     <strong className="rb-mono">
                       {remainingSec > 0 ? formatCountdown(remainingSec) : "Expired / Releasing"}
-                    </strong>
+                    </strong>{" "}
+                    (Expires at{" "}
+                    <span className="rb-mono">
+                      {activeHold.expires_at
+                        ? new Date(activeHold.expires_at * 1000).toLocaleTimeString()
+                        : "N/A"}
+                    </span>
+                    )
+                  </div>
+                  <div className="rb-muted" style={{ fontSize: "12px", marginTop: "4px" }}>
+                    Handoff: Share this Hold ID and 4-digit pickup code with the shelter Warden on arrival — a{" "}
+                    <strong>Wardens</strong> account must submit <code>POST /checkin</code> to confirm occupancy.
                   </div>
                 </div>
               </div>

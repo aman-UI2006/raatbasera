@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 from decimal import Decimal
@@ -78,3 +79,24 @@ def parse_optional_coords(raw_lat: Any, raw_lng: Any) -> tuple[float | None, flo
     if lat_missing or lng_missing:
         raise ValueError("Both lat and lng must be provided together")
     return float(raw_lat), float(raw_lng)
+
+
+def require_group(caller: dict[str, Any], required_group: str) -> bool:
+    """Return True if the caller belongs to the required Cognito/dev group."""
+    return required_group in caller.get("groups", [])
+
+
+def parse_json_body(event: dict[str, Any]) -> dict[str, Any]:
+    """Decode and parse an API Gateway JSON object body; raises ValueError on invalid input."""
+    raw_body = event.get("body") or ""
+    if event.get("isBase64Encoded") and raw_body:
+        raw_body = base64.b64decode(raw_body).decode("utf-8")
+
+    try:
+        body = json.loads(raw_body) if raw_body else {}
+    except json.JSONDecodeError as exc:
+        raise ValueError("Request body must be valid JSON") from exc
+
+    if not isinstance(body, dict):
+        raise ValueError("Request body must be a JSON object")
+    return body

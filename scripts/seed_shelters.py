@@ -24,7 +24,7 @@ SHELTERS = [
         "lng": Decimal("77.2282"),
         "warden_id": "warden-sh01",
         "age_sec": 600,  # 10m ago (VERIFIED)
-        "occupied_beds": {"S-01", "S-02", "F-01", "G-01", "G-02"},  # F-02 guaranteed AVAILABLE
+        "occupied_beds": {"S-02", "S-03", "F-01", "G-01", "G-02"},  # F-02 & S-01 guaranteed AVAILABLE
     },
     {
         "shelter_id": "SH-02",

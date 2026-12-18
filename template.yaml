@@ -121,6 +121,9 @@ Resources:
     Properties:
       CodeUri: backend/src/
       Handler: handlers.hold_beds.lambda_handler
+      Environment:
+        Variables:
+          STATE_MACHINE_ARN: !Sub "arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:RaatBaseraHoldTimer"
       Policies:
         - Statement:
             - Effect: Allow
@@ -137,6 +140,11 @@ Resources:
                 - dynamodb:Query
               Resource:
                 - !Sub "${RaatBaseraTable.Arn}/index/GSI1"
+            - Effect: Allow
+              Action:
+                - states:StartExecution
+              Resource:
+                - !Sub "arn:aws:states:${AWS::Region}:${AWS::AccountId}:stateMachine:RaatBaseraHoldTimer"
       Events:
         HoldBedsApi:
           Type: HttpApi
@@ -145,6 +153,157 @@ Resources:
             Path: /shelters/{id}/holds
             Method: POST
 
+  HeartbeatFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.heartbeat.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+      Events:
+        HeartbeatApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RaatBaseraHttpApi
+            Path: /shelters/{id}/heartbeat
+            Method: POST
+
+  ListHoldsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.list_holds.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:Query
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+      Events:
+        ListHoldsApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RaatBaseraHttpApi
+            Path: /shelters/{id}/holds
+            Method: GET
+
+  CheckInHoldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.checkin_hold.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+            - Effect: Allow
+              Action:
+                - states:StopExecution
+              Resource:
+                - !Sub "arn:aws:states:${AWS::Region}:${AWS::AccountId}:execution:RaatBaseraHoldTimer:*"
+      Events:
+        CheckInHoldApi:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref RaatBaseraHttpApi
+            Path: /shelters/{id}/checkin
+            Method: POST
+
+  WardenAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: RaatBaseraWardenAlerts
+
+  WarnHoldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.warn_hold.lambda_handler
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !Ref WardenAlertsTopic
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+            - Effect: Allow
+              Action:
+                - sns:Publish
+              Resource:
+                - !Ref WardenAlertsTopic
+
+  AutoReleaseFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.auto_release.lambda_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt RaatBaseraTable.Arn
+
+  HoldTimerStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: RaatBaseraHoldTimer
+      Type: STANDARD
+      DefinitionSubstitutions:
+        WarnHoldFunctionArn: !GetAtt WarnHoldFunction.Arn
+        AutoReleaseFunctionArn: !GetAtt AutoReleaseFunction.Arn
+      Definition:
+        StartAt: WaitForWarning
+        States:
+          WaitForWarning:
+            Type: Wait
+            SecondsPath: $.warning_wait_sec
+            Next: CheckAndWarn
+          CheckAndWarn:
+            Type: Task
+            Resource: ${WarnHoldFunctionArn}
+            ResultPath: $.warn_result
+            Next: IsStillActive
+          IsStillActive:
+            Type: Choice
+            Choices:
+              - Variable: $.warn_result.still_active
+                BooleanEquals: true
+                Next: WaitForExpiry
+            Default: HoldAlreadyClosed
+          HoldAlreadyClosed:
+            Type: Succeed
+          WaitForExpiry:
+            Type: Wait
+            SecondsPath: $.final_wait_sec
+            Next: AutoRelease
+          AutoRelease:
+            Type: Task
+            Resource: ${AutoReleaseFunctionArn}
+            End: true
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - lambda:InvokeFunction
+              Resource:
+                - !GetAtt WarnHoldFunction.Arn
+                - !GetAtt AutoReleaseFunction.Arn
+
 Outputs:
   ApiUrl:
     Description: Base URL for the RaatBasera HTTP API
@@ -152,3 +311,9 @@ Outputs:
   TableName:
     Description: DynamoDB table name
     Value: !Ref RaatBaseraTable
+  SnsTopicArn:
+    Description: SNS topic ARN for warden hold expiration alerts
+    Value: !Ref WardenAlertsTopic
+  StateMachineArn:
+    Description: Step Functions state machine ARN for hold timers
+    Value: !Ref HoldTimerStateMachine

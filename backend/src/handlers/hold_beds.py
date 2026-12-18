@@ -1,7 +1,4 @@
-import base64
-import json
-
-from handlers.auth_utils import get_caller_identity, json_response, parse_optional_coords
+from handlers.auth_utils import get_caller_identity, json_response, parse_json_body, parse_optional_coords
 from services import shelter_service
 
 
@@ -12,19 +9,8 @@ def lambda_handler(event, context):
     if not shelter_id:
         return json_response(400, {"error": "Missing shelter id in path"})
 
-    raw_body = event.get("body") or ""
-    if event.get("isBase64Encoded") and raw_body:
-        raw_body = base64.b64decode(raw_body).decode("utf-8")
-
     try:
-        body = json.loads(raw_body) if raw_body else {}
-    except json.JSONDecodeError:
-        return json_response(400, {"error": "Request body must be valid JSON"})
-
-    if not isinstance(body, dict):
-        return json_response(400, {"error": "Request body must be a JSON object"})
-
-    try:
+        body = parse_json_body(event)
         lat, lng = parse_optional_coords(body.get("lat"), body.get("lng"))
     except ValueError as exc:
         return json_response(400, {"error": str(exc)})

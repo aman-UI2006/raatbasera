@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import secrets
@@ -5,8 +6,15 @@ import time
 import uuid
 from typing import Any
 
+import boto3
+
 from repositories import shelter_repo
-from repositories.shelter_repo import BedConflictError, ShelterUnverifiedError
+from repositories.shelter_repo import (
+    BedConflictError,
+    HoldStateConflictError,
+    ShelterNotFoundError,
+    ShelterUnverifiedError,
+)
 
 EARTH_RADIUS_KM = 6371.0
 ZONE_ORDER = {"Senior": 0, "Family": 1, "General": 2}
@@ -242,7 +250,9 @@ def create_hold(
         return 400, {"error": f"Cannot hold more than {max_beds} beds per booking"}
 
     now_epoch = int(time.time())
-    ttl_sec = 15 if demo_mode else 900
+    warning_wait_sec = 12 if demo_mode else 720
+    final_wait_sec = 3 if demo_mode else 180
+    ttl_sec = warning_wait_sec + final_wait_sec
     expires_at = now_epoch + ttl_sec
     heartbeat_cutoff = now_epoch - _heartbeat_max_sec()
     hold_id = f"H-{uuid.uuid4().hex[:8]}"
@@ -313,6 +323,26 @@ def create_hold(
             "fallback": fallback,
         }
 
+    execution_arn = ""
+    state_machine_arn = os.environ.get("STATE_MACHINE_ARN", "").strip()
+    if state_machine_arn:
+        sfn_input = {
+            "shelter_id": shelter_id,
+            "hold_id": hold_id,
+            "bed_ids": cleaned_beds,
+            "pickup_code": pickup_code,
+            "warning_wait_sec": warning_wait_sec,
+            "final_wait_sec": final_wait_sec,
+            "demo_mode": bool(demo_mode),
+        }
+        resp = boto3.client("stepfunctions").start_execution(
+            stateMachineArn=state_machine_arn,
+            name=f"{hold_id}-{now_epoch}",
+            input=json.dumps(sfn_input),
+        )
+        execution_arn = resp["executionArn"]
+        shelter_repo.update_hold_execution_arn(shelter_id, hold_id, execution_arn)
+
     return 200, {
         "hold_id": hold_id,
         "shelter_id": shelter_id,
@@ -323,4 +353,143 @@ def create_hold(
         "created_at": now_epoch,
         "expires_at": expires_at,
         "expires_in_sec": ttl_sec,
+        "warning_wait_sec": warning_wait_sec,
+        "final_wait_sec": final_wait_sec,
+        "execution_arn": execution_arn,
+    }
+
+
+def record_heartbeat(shelter_id: str) -> tuple[int, dict[str, Any]]:
+    """Refresh a shelter's last_verified_at timestamp."""
+    now_epoch = int(time.time())
+    try:
+        shelter_repo.update_shelter_heartbeat(shelter_id, now_epoch)
+    except ShelterNotFoundError:
+        return 404, {"error": f"Shelter '{shelter_id}' not found"}
+
+    return 200, {
+        "shelter_id": shelter_id,
+        "last_verified_at": now_epoch,
+        "verified_status": "VERIFIED",
+    }
+
+
+def get_active_holds_for_warden(shelter_id: str) -> tuple[int, dict[str, Any]]:
+    """List ACTIVE holds for a shelter sorted by expires_at, stripping pickup_code."""
+    holds = shelter_repo.list_active_holds(shelter_id)
+    sanitized = [
+        {
+            "hold_id": str(h["hold_id"]),
+            "shelter_id": str(h.get("shelter_id", shelter_id)),
+            "bed_ids": list(h.get("bed_ids", [])),
+            "volunteer_id": str(h.get("volunteer_id", "")),
+            "created_at": int(h.get("created_at", 0)),
+            "expires_at": int(h.get("expires_at", 0)),
+            "status": str(h.get("status", "ACTIVE")),
+        }
+        for h in holds
+    ]
+    return 200, {"shelter_id": shelter_id, "holds": sanitized}
+
+
+def checkin_hold(
+    shelter_id: str,
+    hold_id: Any,
+    pickup_code: Any,
+) -> tuple[int, dict[str, Any]]:
+    """Verify 4-digit pickup code, atomically check in all beds, and stop timer best-effort."""
+    hold_id_str = str(hold_id).strip() if hold_id is not None else ""
+    code_str = str(pickup_code).strip() if pickup_code is not None else ""
+    if not hold_id_str or not code_str:
+        return 400, {"error": "Both hold_id and pickup_code are required"}
+
+    hold = shelter_repo.get_hold(shelter_id, hold_id_str)
+    if not hold:
+        return 404, {"error": f"Hold '{hold_id_str}' not found at shelter '{shelter_id}'"}
+
+    if hold.get("status") != "ACTIVE":
+        return 409, {
+            "code": "HOLD_NOT_ACTIVE",
+            "error": f"Hold '{hold_id_str}' is already {hold.get('status')}",
+        }
+
+    if code_str != str(hold.get("pickup_code", "")):
+        return 400, {
+            "code": "INVALID_PICKUP_CODE",
+            "error": "Pickup code does not match this hold",
+        }
+
+    bed_ids = list(hold.get("bed_ids", []))
+    now_epoch = int(time.time())
+    try:
+        shelter_repo.atomic_checkin_hold(shelter_id, hold_id_str, bed_ids, now_epoch)
+    except HoldStateConflictError:
+        return 409, {
+            "code": "HOLD_STATE_CONFLICT",
+            "error": "Hold could not be checked in due to concurrent state change",
+        }
+
+    timer_stopped = False
+    execution_arn = str(hold.get("execution_arn", "")).strip()
+    if execution_arn:
+        try:
+            boto3.client("stepfunctions").stop_execution(
+                executionArn=execution_arn,
+                cause="Checked in by warden",
+            )
+            timer_stopped = True
+        except Exception:
+            timer_stopped = False
+
+    return 200, {
+        "hold_id": hold_id_str,
+        "shelter_id": shelter_id,
+        "status": "CHECKED_IN",
+        "bed_ids": bed_ids,
+        "checked_in_at": now_epoch,
+        "timer_stopped": timer_stopped,
+    }
+
+
+def warn_expiring_hold(shelter_id: str, hold_id: str) -> dict[str, bool]:
+    """Check if hold is still ACTIVE and publish a plain-text SNS warning without pickup_code."""
+    hold = shelter_repo.get_hold(shelter_id, hold_id)
+    if not hold or hold.get("status") != "ACTIVE":
+        return {"still_active": False, "notified": False}
+
+    now_epoch = int(time.time())
+    remaining_sec = max(0, int(hold.get("expires_at", now_epoch)) - now_epoch)
+    bed_ids = list(hold.get("bed_ids", []))
+    topic_arn = os.environ.get("SNS_TOPIC_ARN", "").strip()
+
+    notified = False
+    if topic_arn:
+        beds_str = ", ".join(str(b) for b in bed_ids)
+        message = (
+            f"RaatBasera Hold Warning\n"
+            f"Shelter: {shelter_id}\n"
+            f"Hold ID: {hold_id}\n"
+            f"Beds: {beds_str}\n"
+            f"Remaining time: ~{remaining_sec} seconds\n"
+            f"Please prepare for arrival or allow auto-release on expiry."
+        )
+        boto3.client("sns").publish(
+            TopicArn=topic_arn,
+            Subject=f"RaatBasera: Hold expiring soon at {shelter_id}",
+            Message=message,
+        )
+        notified = True
+
+    return {"still_active": True, "notified": notified}
+
+
+def expire_hold(shelter_id: str, hold_id: str, bed_ids: list[str]) -> dict[str, Any]:
+    """Attempt atomic expiration of an ACTIVE hold and release of its HELD beds."""
+    now_epoch = int(time.time())
+    cleaned = [str(b) for b in bed_ids]
+    released = shelter_repo.atomic_expire_hold(shelter_id, hold_id, cleaned, now_epoch)
+    return {
+        "released": released,
+        "hold_id": hold_id,
+        "bed_ids": cleaned,
     }

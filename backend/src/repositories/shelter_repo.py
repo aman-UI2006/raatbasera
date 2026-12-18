@@ -2,7 +2,7 @@ import os
 from typing import Any
 
 import boto3
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 
@@ -12,6 +12,14 @@ class ShelterUnverifiedError(Exception):
 
 class BedConflictError(Exception):
     """Raised when one or more target beds are no longer AVAILABLE."""
+
+
+class ShelterNotFoundError(Exception):
+    """Raised when a shelter METADATA row does not exist."""
+
+
+class HoldStateConflictError(Exception):
+    """Raised when a hold or its beds are no longer in the expected HELD/ACTIVE state."""
 
 
 def _table_name() -> str:
@@ -189,4 +197,171 @@ def atomic_create_hold(
                     f"One or more beds in {bed_ids} at {shelter_id} are unavailable"
                 ) from exc
 
+        raise
+
+
+def update_hold_execution_arn(shelter_id: str, hold_id: str, execution_arn: str) -> None:
+    """Persist the Step Functions execution ARN onto an existing HOLD# record."""
+    table = _get_table()
+    table.update_item(
+        Key={"PK": f"SHELTER#{shelter_id}", "SK": f"HOLD#{hold_id}"},
+        UpdateExpression="SET execution_arn = :arn",
+        ExpressionAttributeValues={":arn": str(execution_arn)},
+    )
+
+
+def get_hold(shelter_id: str, hold_id: str) -> dict[str, Any] | None:
+    """Fetch a single HOLD# record by shelter_id and hold_id."""
+    table = _get_table()
+    resp = table.get_item(Key={"PK": f"SHELTER#{shelter_id}", "SK": f"HOLD#{hold_id}"})
+    return resp.get("Item")
+
+
+def list_active_holds(shelter_id: str) -> list[dict[str, Any]]:
+    """Query all ACTIVE HOLD# items for a shelter, sorted ascending by expires_at."""
+    table = _get_table()
+    pk = f"SHELTER#{shelter_id}"
+    items: list[dict[str, Any]] = []
+    kwargs: dict[str, Any] = {
+        "KeyConditionExpression": Key("PK").eq(pk) & Key("SK").begins_with("HOLD#"),
+        "FilterExpression": Attr("status").eq("ACTIVE"),
+    }
+    while True:
+        resp = table.query(**kwargs)
+        items.extend(resp.get("Items", []))
+        last_key = resp.get("LastEvaluatedKey")
+        if not last_key:
+            break
+        kwargs["ExclusiveStartKey"] = last_key
+
+    items.sort(key=lambda h: int(h.get("expires_at", 0)))
+    return items
+
+
+def update_shelter_heartbeat(shelter_id: str, now_epoch: int) -> None:
+    """Update METADATA last_verified_at only if the shelter exists."""
+    table = _get_table()
+    try:
+        table.update_item(
+            Key={"PK": f"SHELTER#{shelter_id}", "SK": "METADATA"},
+            UpdateExpression="SET last_verified_at = :now",
+            ConditionExpression="attribute_exists(PK)",
+            ExpressionAttributeValues={":now": int(now_epoch)},
+        )
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            raise ShelterNotFoundError(f"Shelter {shelter_id} not found") from exc
+        raise
+
+
+def _build_hold_transition_tx(
+    shelter_id: str,
+    hold_id: str,
+    bed_ids: list[str],
+    now_epoch: int,
+    target_hold_status: str,
+    timestamp_attr: str,
+    target_bed_status: str,
+    clear_hold_id: bool,
+) -> list[dict[str, Any]]:
+    """Build atomic TransactWriteItems payload for HOLD# + BED# state transitions."""
+    table_name = _table_name()
+    bed_update_expr = (
+        "SET #s = :bed_status REMOVE hold_id, hold_expires_at"
+        if clear_hold_id
+        else "SET #s = :bed_status REMOVE hold_expires_at"
+    )
+    tx_items: list[dict[str, Any]] = [
+        {
+            "Update": {
+                "TableName": table_name,
+                "Key": {
+                    "PK": {"S": f"SHELTER#{shelter_id}"},
+                    "SK": {"S": f"HOLD#{hold_id}"},
+                },
+                "UpdateExpression": f"SET #s = :target_status, {timestamp_attr} = :now",
+                "ConditionExpression": "#s = :active",
+                "ExpressionAttributeNames": {"#s": "status"},
+                "ExpressionAttributeValues": {
+                    ":target_status": {"S": target_hold_status},
+                    ":now": {"N": str(int(now_epoch))},
+                    ":active": {"S": "ACTIVE"},
+                },
+            }
+        }
+    ]
+
+    for bed_label in bed_ids:
+        tx_items.append(
+            {
+                "Update": {
+                    "TableName": table_name,
+                    "Key": {
+                        "PK": {"S": f"SHELTER#{shelter_id}"},
+                        "SK": {"S": f"BED#{bed_label}"},
+                    },
+                    "UpdateExpression": bed_update_expr,
+                    "ConditionExpression": "#s = :held AND hold_id = :hid",
+                    "ExpressionAttributeNames": {"#s": "status"},
+                    "ExpressionAttributeValues": {
+                        ":bed_status": {"S": target_bed_status},
+                        ":held": {"S": "HELD"},
+                        ":hid": {"S": hold_id},
+                    },
+                }
+            }
+        )
+    return tx_items
+
+
+def atomic_checkin_hold(
+    shelter_id: str,
+    hold_id: str,
+    bed_ids: list[str],
+    now_epoch: int,
+) -> None:
+    """Atomically transition HOLD# to CHECKED_IN and all its BED# rows to OCCUPIED."""
+    tx_items = _build_hold_transition_tx(
+        shelter_id=shelter_id,
+        hold_id=hold_id,
+        bed_ids=bed_ids,
+        now_epoch=now_epoch,
+        target_hold_status="CHECKED_IN",
+        timestamp_attr="checked_in_at",
+        target_bed_status="OCCUPIED",
+        clear_hold_id=True,
+    )
+    try:
+        _get_client().transact_write_items(TransactItems=tx_items)
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "TransactionCanceledException":
+            raise HoldStateConflictError(
+                f"Hold {hold_id} at {shelter_id} could not be checked in atomically"
+            ) from exc
+        raise
+
+
+def atomic_expire_hold(
+    shelter_id: str,
+    hold_id: str,
+    bed_ids: list[str],
+    now_epoch: int,
+) -> bool:
+    """Atomically expire an ACTIVE hold and restore its HELD beds to AVAILABLE."""
+    tx_items = _build_hold_transition_tx(
+        shelter_id=shelter_id,
+        hold_id=hold_id,
+        bed_ids=bed_ids,
+        now_epoch=now_epoch,
+        target_hold_status="EXPIRED",
+        timestamp_attr="expired_at",
+        target_bed_status="AVAILABLE",
+        clear_hold_id=True,
+    )
+    try:
+        _get_client().transact_write_items(TransactItems=tx_items)
+        return True
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") == "TransactionCanceledException":
+            return False
         raise

@@ -4,11 +4,35 @@ import { setAuthTokenGetter } from "../api/client.js";
 import { clearRouteMemory } from "./useRouteMemory.js";
 
 const STORAGE_KEY = "raatbasera_auth_v1";
+const AUTH_MODE_KEY = "raatbasera_auth_mode_v1";
+const LANDING_ROUTE_KEY = "raatbasera_landing_route_v1";
 const AuthContext = createContext(null);
 
 function isSessionValid(session) {
   if (!session?.idToken || !session?.user?.exp) return false;
   return session.user.exp > Math.floor(Date.now() / 1000) + 15;
+}
+
+function defaultLandingForGroups(groups = []) {
+  return groups.includes("Wardens") ? "/warden" : "/map";
+}
+
+function loadStoredAuthMode() {
+  try {
+    const mode = sessionStorage.getItem(AUTH_MODE_KEY);
+    return mode === "sandbox" || mode === "real" ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadStoredLandingRoute() {
+  try {
+    const route = sessionStorage.getItem(LANDING_ROUTE_KEY);
+    return route || null;
+  } catch {
+    return null;
+  }
 }
 
 function loadStoredSession() {
@@ -32,6 +56,8 @@ export function AuthProvider({ children }) {
     setAuthTokenGetter(() => (isSessionValid(initial) ? initial.idToken : ""));
     return initial;
   });
+  const [authMode, setAuthMode] = useState(() => loadStoredAuthMode());
+  const [landingRoute, setLandingRoute] = useState(() => loadStoredLandingRoute());
 
   useEffect(() => {
     setAuthTokenGetter(() => (isSessionValid(session) ? session.idToken : ""));
@@ -52,39 +78,56 @@ export function AuthProvider({ children }) {
     return () => clearTimeout(timer);
   }, [session]);
 
-  const persistSession = useCallback((next) => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setAuthTokenGetter(() => (isSessionValid(next) ? next.idToken : ""));
-    setSession(next);
-    return next;
+  const persistSession = useCallback((next, mode, explicitLanding) => {
+    const resolvedLanding = explicitLanding || defaultLandingForGroups(next.user?.groups);
+    const enriched = { ...next, authMode: mode, landingRoute: resolvedLanding };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(enriched));
+    sessionStorage.setItem(AUTH_MODE_KEY, mode);
+    sessionStorage.setItem(LANDING_ROUTE_KEY, resolvedLanding);
+    setAuthTokenGetter(() => (isSessionValid(enriched) ? enriched.idToken : ""));
+    setAuthMode(mode);
+    setLandingRoute(resolvedLanding);
+    setSession(enriched);
+    return enriched;
   }, []);
 
   const signIn = useCallback(
     async (email, password) => {
       const next = await signInWithCognito(email, password);
-      return persistSession(next);
+      return persistSession(next, "real");
     },
     [persistSession]
   );
 
   const signInDemo = useCallback(
-    async (roleKey) => {
+    async (roleKey, explicitLanding) => {
       const next = await signInDemoAccount(roleKey);
-      return persistSession(next);
+      return persistSession(next, "sandbox", explicitLanding);
     },
     [persistSession]
   );
 
   const signOut = useCallback(() => {
     sessionStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(AUTH_MODE_KEY);
+    sessionStorage.removeItem(LANDING_ROUTE_KEY);
     clearRouteMemory();
+    setAuthMode(null);
+    setLandingRoute(null);
     setSession(null);
   }, []);
+
+  const resolvedLanding =
+    landingRoute ||
+    session?.landingRoute ||
+    (session?.user ? defaultLandingForGroups(session.user.groups) : null);
 
   const value = {
     session,
     user: session?.user || null,
     idToken: session?.idToken || "",
+    authMode: authMode || session?.authMode || null,
+    landingRoute: resolvedLanding,
     isAuthenticated: Boolean(session && isSessionValid(session)),
     isVolunteer: Boolean(session?.user?.groups?.includes("Volunteers")),
     isWarden: Boolean(session?.user?.groups?.includes("Wardens")),

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { getHealth } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
@@ -8,7 +8,7 @@ import StatusTag from "../components/ui/StatusTag.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 
 export default function LoginPage() {
-  const { signIn, signInDemo } = useAuth();
+  const { signIn, signInDemo, isAuthenticated, authMode, landingRoute } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -55,7 +55,7 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      await signInDemo(roleKey);
+      await signInDemo(roleKey, targetRoute);
       navigate(targetRoute, { replace: true });
     } catch (err) {
       setError(err.message || "Sandbox sign-in failed");
@@ -63,6 +63,10 @@ export default function LoginPage() {
       setBusy(false);
     }
   };
+
+  if (isAuthenticated && authMode === "real" && landingRoute) {
+    return <Navigate to={landingRoute} replace />;
+  }
 
   return (
     <div className="rb-login-wrap">

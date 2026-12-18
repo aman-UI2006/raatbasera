@@ -1,5 +1,13 @@
-import React from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import React, { useEffect, useRef } from "react";
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import AppShell from "./components/AppShell.jsx";
 import Banner from "./components/ui/Banner.jsx";
 import Card from "./components/ui/Card.jsx";
@@ -16,9 +24,50 @@ import WarRoomPage from "./pages/WarRoomPage.jsx";
 import WardenPage from "./pages/WardenPage.jsx";
 
 function RouteTracker() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, authMode, landingRoute } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const prevPathRef = useRef(location.pathname);
+
   useRouteMemory(location.pathname, isAuthenticated);
+
+  useEffect(() => {
+    if (isAuthenticated && landingRoute && location.pathname === landingRoute) {
+      if (!window.history.state?.rbGuard) {
+        window.history.pushState(
+          { ...(window.history.state || {}), rbGuard: true },
+          "",
+          landingRoute
+        );
+      }
+    }
+    prevPathRef.current = location.pathname;
+  }, [isAuthenticated, landingRoute, location.pathname]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !landingRoute) return undefined;
+
+    const handlePopState = () => {
+      const leavingLanding =
+        prevPathRef.current === landingRoute && !window.history.state?.rbGuard;
+      if (!leavingLanding) return;
+
+      if (authMode === "sandbox") {
+        navigate("/login", { replace: true });
+      } else if (authMode === "real") {
+        window.history.pushState(
+          { ...(window.history.state || {}), rbGuard: true },
+          "",
+          landingRoute
+        );
+        navigate(landingRoute, { replace: true });
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [isAuthenticated, authMode, landingRoute, navigate]);
+
   return null;
 }
 
@@ -31,26 +80,27 @@ function ProtectedRoute({ children }) {
 }
 
 function RootRedirect() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, landingRoute } = useAuth();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  return <Navigate to={getLastValidRoute()} replace />;
+  return <Navigate to={getLastValidRoute() || landingRoute || "/map"} replace />;
 }
 
 function RouteRecoveryPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, landingRoute } = useAuth();
   const location = useLocation();
   const lastRoute = getLastValidRoute();
+  const fallbackTarget = lastRoute || landingRoute || "/map";
 
   const content = (
     <Card
-      title="Route Recovery"
-      subtitle={`Requested path "${location.pathname}" did not match an active view`}
+      title="In-App Route Recovery"
+      subtitle={`Redirecting from "${location.pathname}" to an active dispatch view`}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <Banner tone="info" title="In-App Navigation Recovery">
-          Use the controls below to jump directly to a valid RaatBasera view without relying on browser history.
+        <Banner tone="info" title="Active Session Preserved">
+          Use the controls below to jump directly to any RaatBasera view without leaving the app.
         </Banner>
         <div className="rb-row">
           {isAuthenticated ? (
@@ -58,9 +108,9 @@ function RouteRecoveryPage() {
               <Link className="rb-btn rb-btn-primary" to="/map">
                 Back to Map
               </Link>
-              {lastRoute !== "/map" && (
-                <Link className="rb-btn" to={lastRoute}>
-                  Return to {formatRouteLabel(lastRoute)}
+              {fallbackTarget !== "/map" && (
+                <Link className="rb-btn" to={fallbackTarget}>
+                  Return to {formatRouteLabel(fallbackTarget)}
                 </Link>
               )}
               <Link className="rb-btn" to="/war-room">

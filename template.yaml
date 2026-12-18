@@ -16,9 +16,58 @@ Globals:
         MAX_BEDS_PER_HOLD: "3"
 
 Resources:
+  RaatBaseraUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: RaatBaseraUserPool
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+
+  RaatBaseraUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: raatbasera-web-client
+      UserPoolId: !Ref RaatBaseraUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+      PreventUserExistenceErrors: ENABLED
+
+  VolunteersGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Volunteers
+      UserPoolId: !Ref RaatBaseraUserPool
+
+  WardensGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Wardens
+      UserPoolId: !Ref RaatBaseraUserPool
+
   RaatBaseraHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      Auth:
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            IdentitySource: "$request.header.Authorization"
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${RaatBaseraUserPool}"
+              audience:
+                - !Ref RaatBaseraUserPoolClient
       CorsConfiguration:
         AllowOrigins:
           - "*"
@@ -74,6 +123,8 @@ Resources:
             ApiId: !Ref RaatBaseraHttpApi
             Path: /health
             Method: GET
+            Auth:
+              Authorizer: NONE
 
   GetSheltersFunction:
     Type: AWS::Serverless::Function
@@ -317,3 +368,9 @@ Outputs:
   StateMachineArn:
     Description: Step Functions state machine ARN for hold timers
     Value: !Ref HoldTimerStateMachine
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref RaatBaseraUserPool
+  UserPoolClientId:
+    Description: Cognito User Pool App Client ID
+    Value: !Ref RaatBaseraUserPoolClient

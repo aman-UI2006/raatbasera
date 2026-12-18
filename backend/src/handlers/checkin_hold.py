@@ -1,12 +1,12 @@
-from handlers.auth_utils import get_caller_identity, json_response, parse_json_body, require_group
+from handlers.auth_utils import authenticate_request, json_response, parse_json_body
 from services import shelter_service
 
 
 def lambda_handler(event, context):
     """Handle POST /shelters/{id}/checkin (Wardens only)."""
-    caller = get_caller_identity(event)
-    if not require_group(caller, "Wardens"):
-        return json_response(403, {"error": "Forbidden: Wardens group required"})
+    _, err = authenticate_request(event, required_group="Wardens")
+    if err:
+        return err
 
     shelter_id = (event.get("pathParameters") or {}).get("id", "").strip()
     if not shelter_id:

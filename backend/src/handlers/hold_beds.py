@@ -1,10 +1,18 @@
-from handlers.auth_utils import get_caller_identity, json_response, parse_json_body, parse_optional_coords
+from handlers.auth_utils import (
+    authenticate_request,
+    json_response,
+    parse_json_body,
+    parse_optional_coords,
+)
 from services import shelter_service
 
 
 def lambda_handler(event, context):
-    """Handle POST /shelters/{id}/holds to atomically lock 1-3 beds."""
-    caller = get_caller_identity(event)
+    """Handle POST /shelters/{id}/holds (Volunteers only) to atomically lock 1-3 beds."""
+    caller, err = authenticate_request(event, required_group="Volunteers")
+    if err:
+        return err
+
     shelter_id = (event.get("pathParameters") or {}).get("id", "").strip()
     if not shelter_id:
         return json_response(400, {"error": "Missing shelter id in path"})

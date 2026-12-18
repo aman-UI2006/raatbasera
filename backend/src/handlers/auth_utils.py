@@ -5,6 +5,10 @@ from decimal import Decimal
 from typing import Any
 
 
+class UnauthorizedError(Exception):
+    """Raised when a request lacks valid JWT authorizer claims."""
+
+
 def _parse_groups(raw_groups: Any) -> list[str]:
     """Normalize Cognito groups claim (list or string) into a clean list of strings."""
     if not raw_groups:
@@ -21,30 +25,42 @@ def _parse_groups(raw_groups: Any) -> list[str]:
 
 
 def get_caller_identity(event: dict[str, Any]) -> dict[str, Any]:
-    """Extract caller user_id and Cognito groups from HTTP API JWT claims (with Phase 2 dev fallback)."""
+    """Extract caller user_id, email, and Cognito groups strictly from HTTP API JWT claims."""
     claims = (
         event.get("requestContext", {})
         .get("authorizer", {})
         .get("jwt", {})
         .get("claims", {})
     )
-    if isinstance(claims, dict) and claims.get("sub"):
-        return {
-            "user_id": str(claims["sub"]),
-            "groups": _parse_groups(claims.get("cognito:groups")),
-        }
+    if not isinstance(claims, dict) or not str(claims.get("sub", "")).strip():
+        raise UnauthorizedError("Missing or invalid JWT claims")
 
-    # TODO Phase 3B: remove fallback when Cognito authorizer is enforced
-    raw_headers = event.get("headers") or {}
-    headers = {str(k).lower(): str(v) for k, v in raw_headers.items() if k and v is not None}
-
-    user_id = headers.get("x-dev-user-id", "").strip() or "dev-volunteer-1"
-    role_header = headers.get("x-dev-role", "").strip() or "Volunteers"
-    groups = _parse_groups(role_header) or ["Volunteers"]
     return {
-        "user_id": user_id,
-        "groups": groups,
+        "user_id": str(claims["sub"]).strip(),
+        "email": str(claims.get("email", "")),
+        "groups": _parse_groups(claims.get("cognito:groups")),
     }
+
+
+def require_group(caller: dict[str, Any], required_group: str) -> bool:
+    """Return True if the caller belongs to the required Cognito group."""
+    return required_group in caller.get("groups", [])
+
+
+def authenticate_request(
+    event: dict[str, Any],
+    required_group: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """Authenticate JWT claims and optionally enforce Cognito group membership."""
+    try:
+        caller = get_caller_identity(event)
+    except UnauthorizedError:
+        return None, json_response(401, {"error": "Unauthorized"})
+
+    if required_group and not require_group(caller, required_group):
+        return None, json_response(403, {"error": f"Forbidden: {required_group} group required"})
+
+    return caller, None
 
 
 def _json_default(obj: Any) -> Any:
@@ -79,11 +95,6 @@ def parse_optional_coords(raw_lat: Any, raw_lng: Any) -> tuple[float | None, flo
     if lat_missing or lng_missing:
         raise ValueError("Both lat and lng must be provided together")
     return float(raw_lat), float(raw_lng)
-
-
-def require_group(caller: dict[str, Any], required_group: str) -> bool:
-    """Return True if the caller belongs to the required Cognito/dev group."""
-    return required_group in caller.get("groups", [])
 
 
 def parse_json_body(event: dict[str, Any]) -> dict[str, Any]:

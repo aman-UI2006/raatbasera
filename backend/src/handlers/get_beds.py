@@ -1,10 +1,13 @@
-from handlers.auth_utils import get_caller_identity, json_response
+from handlers.auth_utils import authenticate_request, json_response
 from services import shelter_service
 
 
 def lambda_handler(event, context):
     """Handle GET /shelters/{id}/beds with caller-scoped privacy filtering."""
-    caller = get_caller_identity(event)
+    caller, err = authenticate_request(event)
+    if err:
+        return err
+
     shelter_id = (event.get("pathParameters") or {}).get("id", "").strip()
     if not shelter_id:
         return json_response(400, {"error": "Missing shelter id in path"})

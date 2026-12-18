@@ -34,8 +34,15 @@ function RouteTracker() {
   useEffect(() => {
     if (isAuthenticated && landingRoute && location.pathname === landingRoute) {
       if (!window.history.state?.rbGuard) {
+        if (!window.history.state?.rbGuardBase) {
+          window.history.replaceState(
+            { ...(window.history.state || {}), rbGuardBase: true },
+            "",
+            landingRoute
+          );
+        }
         window.history.pushState(
-          { ...(window.history.state || {}), rbGuard: true },
+          { ...(window.history.state || {}), rbGuard: true, rbGuardBase: false },
           "",
           landingRoute
         );
@@ -56,11 +63,10 @@ function RouteTracker() {
         navigate("/login", { replace: true });
       } else if (authMode === "real") {
         window.history.pushState(
-          { ...(window.history.state || {}), rbGuard: true },
+          { ...(window.history.state || {}), rbGuard: true, rbGuardBase: false },
           "",
           landingRoute
         );
-        navigate(landingRoute, { replace: true });
       }
     };
 

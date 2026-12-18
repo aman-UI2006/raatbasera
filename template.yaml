@@ -16,14 +16,38 @@ Globals:
         MAX_BEDS_PER_HOLD: "3"
 
 Resources:
+  PostConfirmationFunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  PostConfirmationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/src/
+      Handler: handlers.post_confirmation.lambda_handler
+      Role: !GetAtt PostConfirmationFunctionRole.Arn
+
   RaatBaseraUserPool:
     Type: AWS::Cognito::UserPool
     Properties:
       UserPoolName: RaatBaseraUserPool
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
       UsernameAttributes:
         - email
       AutoVerifiedAttributes:
         - email
+      LambdaConfig:
+        PostConfirmation: !GetAtt PostConfirmationFunction.Arn
       Policies:
         PasswordPolicy:
           MinimumLength: 8
@@ -31,6 +55,28 @@ Resources:
           RequireLowercase: true
           RequireNumbers: true
           RequireSymbols: true
+
+  PostConfirmationInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !GetAtt PostConfirmationFunction.Arn
+      Action: lambda:InvokeFunction
+      Principal: cognito-idp.amazonaws.com
+      SourceArn: !GetAtt RaatBaseraUserPool.Arn
+
+  PostConfirmationCognitoGroupPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: PostConfirmationAddToVolunteersGroup
+      Roles:
+        - !Ref PostConfirmationFunctionRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - cognito-idp:AdminAddUserToGroup
+            Resource: !GetAtt RaatBaseraUserPool.Arn
 
   RaatBaseraUserPoolClient:
     Type: AWS::Cognito::UserPoolClient

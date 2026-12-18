@@ -21,9 +21,9 @@ RaatBasera v1 is a serverless bed reservation and shelter coordination system bu
 ## Architecture Overview (8 Core AWS Services)
 
 1. **AWS Amplify:** Hosts the Vite + React + Leaflet frontend (`frontend/`).
-2. **Amazon Cognito:** Issues JWTs (`Volunteers` and `Wardens` groups) via `USER_PASSWORD_AUTH`.
+2. **Amazon Cognito:** Issues JWTs (`Volunteers` and `Wardens` groups) via `USER_PASSWORD_AUTH`. Self-signup (`SignUp` + `ConfirmSignUp` on `/login`) triggers `PostConfirmationFunction` to provision newly verified accounts strictly into the **`Volunteers`** group only; **`Wardens`** accounts are strictly admin-provisioned.
 3. **Amazon API Gateway (HTTP API v2):** Enforces `CognitoAuthorizer` by default; keeps `GET /health` public (`Authorizer: NONE`).
-4. **AWS Lambda (Python 3.12):** 3-layer backend (`backend/src/handlers/`, `services/`, `repositories/`) across 9 least-privilege functions.
+4. **AWS Lambda (Python 3.12):** 3-layer backend (`backend/src/handlers/`, `services/`, `repositories/`) plus `PostConfirmationFunction` across 10 least-privilege functions.
 5. **Amazon DynamoDB:** Single-table design (`RaatBaseraTable`) storing `METADATA`, `BED#<label>` (`AVAILABLE` | `HELD` | `OCCUPIED`), and `HOLD#<hold_id>` (`ACTIVE` | `CHECKED_IN` | `EXPIRED`). Available bed counts are always computed dynamically from `BED#` items.
 6. **AWS Step Functions (`STANDARD`):** Tracks hold lifecycles (`720s` + `180s` production; `12s` + `3s` demo mode) and is cancelled best-effort on warden check-in via `StopExecution`.
 7. **Amazon SNS:** Publishes hold-expiry warnings to wardens without exposing the volunteer's 4-digit `pickup_code`.

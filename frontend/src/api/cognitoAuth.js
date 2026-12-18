@@ -52,9 +52,39 @@ function normalizeGroups(rawGroups) {
   return [];
 }
 
-export async function signInWithCognito(email, password) {
+const COGNITO_ERROR_MESSAGES = {
+  UsernameExistsException:
+    "An account with this email already exists. Switch to Sign In or verify your pending email code.",
+  CodeMismatchException:
+    "The verification code is incorrect. Double-check the 6-digit code from your email and try again.",
+  ExpiredCodeException:
+    "That verification code has expired. Click Resend Code to request a fresh verification email.",
+  InvalidPasswordException:
+    "Password does not meet requirements: at least 8 characters with uppercase, lowercase, number, and symbol.",
+  UserNotConfirmedException:
+    "Your email is not verified yet. Enter the verification code sent to your email to confirm your account.",
+  NotAuthorizedException: "Incorrect email or password.",
+  LimitExceededException: "Too many attempts. Please wait a moment before trying again.",
+  TooManyRequestsException: "Too many requests. Please wait a moment before trying again.",
+};
+
+export class CognitoAuthError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "CognitoAuthError";
+    this.code = code;
+  }
+}
+
+function parseCognitoErrorCode(data) {
+  const raw = data?.__type || data?.code || data?.Code || "";
+  const afterHash = String(raw).split("#").pop() || "";
+  return afterHash.split(":")[0].trim() || "CognitoError";
+}
+
+async function callCognito(target, payload) {
   if (!COGNITO_CLIENT_ID) {
-    throw new Error("VITE_COGNITO_CLIENT_ID is not configured");
+    throw new CognitoAuthError("ConfigError", "VITE_COGNITO_CLIENT_ID is not configured");
   }
 
   const endpoint = `https://cognito-idp.${COGNITO_REGION}.amazonaws.com/`;
@@ -62,27 +92,35 @@ export async function signInWithCognito(email, password) {
     method: "POST",
     headers: {
       "Content-Type": "application/x-amz-json-1.1",
-      "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth",
+      "X-Amz-Target": `AWSCognitoIdentityProviderService.${target}`,
     },
-    body: JSON.stringify({
-      AuthFlow: "USER_PASSWORD_AUTH",
-      ClientId: COGNITO_CLIENT_ID,
-      AuthParameters: {
-        USERNAME: email.trim(),
-        PASSWORD: password,
-      },
-    }),
+    body: JSON.stringify(payload),
   });
 
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    const msg = data.message || data.Message || "Cognito sign-in failed";
-    throw new Error(msg);
+    const code = parseCognitoErrorCode(data);
+    const serverMsg = data.message || data.Message || "Cognito request failed";
+    const friendlyMsg = COGNITO_ERROR_MESSAGES[code] || serverMsg;
+    throw new CognitoAuthError(code, friendlyMsg);
   }
+  return data;
+}
+
+export async function signInWithCognito(email, password) {
+  const cleanEmail = email.trim();
+  const data = await callCognito("InitiateAuth", {
+    AuthFlow: "USER_PASSWORD_AUTH",
+    ClientId: COGNITO_CLIENT_ID,
+    AuthParameters: {
+      USERNAME: cleanEmail,
+      PASSWORD: password,
+    },
+  });
 
   const auth = data.AuthenticationResult;
   if (!auth?.IdToken) {
-    throw new Error("Cognito did not return an IdToken");
+    throw new CognitoAuthError("CognitoError", "Cognito did not return an IdToken");
   }
 
   const claims = decodeJwtPayload(auth.IdToken);
@@ -92,10 +130,44 @@ export async function signInWithCognito(email, password) {
     refreshToken: auth.RefreshToken || "",
     user: {
       sub: claims.sub,
-      email: claims.email || email.trim(),
+      email: claims.email || cleanEmail,
       groups: normalizeGroups(claims["cognito:groups"]),
       exp: Number(claims.exp || 0),
     },
+  };
+}
+
+export async function signUpWithCognito(email, password) {
+  const cleanEmail = email.trim();
+  const data = await callCognito("SignUp", {
+    ClientId: COGNITO_CLIENT_ID,
+    Username: cleanEmail,
+    Password: password,
+    UserAttributes: [{ Name: "email", Value: cleanEmail }],
+  });
+  return {
+    userConfirmed: Boolean(data.UserConfirmed),
+    userSub: data.UserSub || "",
+    destination: data.CodeDeliveryDetails?.Destination || cleanEmail,
+  };
+}
+
+export async function confirmSignUpWithCognito(email, confirmationCode) {
+  await callCognito("ConfirmSignUp", {
+    ClientId: COGNITO_CLIENT_ID,
+    Username: email.trim(),
+    ConfirmationCode: String(confirmationCode || "").trim(),
+  });
+  return { confirmed: true };
+}
+
+export async function resendSignUpCodeWithCognito(email) {
+  const data = await callCognito("ResendConfirmationCode", {
+    ClientId: COGNITO_CLIENT_ID,
+    Username: email.trim(),
+  });
+  return {
+    destination: data.CodeDeliveryDetails?.Destination || email.trim(),
   };
 }
 

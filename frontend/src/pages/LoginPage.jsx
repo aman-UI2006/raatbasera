@@ -8,13 +8,25 @@ import StatusTag from "../components/ui/StatusTag.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 
 export default function LoginPage() {
-  const { signIn, signInDemo, isAuthenticated, authMode, landingRoute } = useAuth();
+  const {
+    signIn,
+    signUp,
+    confirmSignUp,
+    resendSignUpCode,
+    signInDemo,
+    isAuthenticated,
+    authMode,
+    landingRoute,
+  } = useAuth();
   const navigate = useNavigate();
 
+  const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [verifyCode, setVerifyCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(null);
+  const [notice, setNotice] = useState("");
   const [health, setHealth] = useState({ state: "loading", detail: "Checking /health..." });
 
   useEffect(() => {
@@ -36,29 +48,85 @@ export default function LoginPage() {
     };
   }, []);
 
+  const switchMode = (nextMode) => {
+    setMode(nextMode);
+    setError(null);
+    setNotice("");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError("");
+    setError(null);
+    setNotice("");
     setBusy(true);
     try {
-      const next = await signIn(email, password);
-      const isWarden = next.user.groups.includes("Wardens");
-      navigate(isWarden ? "/warden" : "/map", { replace: true });
+      if (mode === "signin") {
+        const next = await signIn(email, password);
+        const isWarden = next.user.groups.includes("Wardens");
+        navigate(isWarden ? "/warden" : "/map", { replace: true });
+      } else if (mode === "signup") {
+        const res = await signUp(email, password);
+        if (res.userConfirmed) {
+          const next = await signIn(email, password);
+          const isWarden = next.user.groups.includes("Wardens");
+          navigate(isWarden ? "/warden" : "/map", { replace: true });
+        } else {
+          setVerifyCode("");
+          setMode("verify");
+          setNotice(
+            `Verification code sent to ${res.destination}. Confirm your email to join the Volunteers group.`
+          );
+        }
+      } else if (mode === "verify") {
+        await confirmSignUp(email, verifyCode);
+        if (password) {
+          const next = await signIn(email, password);
+          const isWarden = next.user.groups.includes("Wardens");
+          navigate(isWarden ? "/warden" : "/map", { replace: true });
+        } else {
+          setVerifyCode("");
+          setMode("signin");
+          setNotice("Email verified and Volunteer access enabled. Sign in to continue.");
+        }
+      }
     } catch (err) {
-      setError(err.message || "Sign in failed");
+      const code = err?.code || "";
+      setError({ code, message: err?.message || "Authentication failed" });
+      if (code === "UserNotConfirmedException") {
+        setMode("verify");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (!email.trim()) {
+      setError({ code: "ValidationError", message: "Enter your email address first." });
+      return;
+    }
+    setError(null);
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await resendSignUpCode(email);
+      setNotice(`Fresh verification code sent to ${res.destination}.`);
+    } catch (err) {
+      setError({ code: err?.code || "", message: err?.message || "Could not resend code" });
     } finally {
       setBusy(false);
     }
   };
 
   const handleSandboxSignIn = async (roleKey, targetRoute) => {
-    setError("");
+    setError(null);
+    setNotice("");
     setBusy(true);
     try {
       await signInDemo(roleKey, targetRoute);
       navigate(targetRoute, { replace: true });
     } catch (err) {
-      setError(err.message || "Sandbox sign-in failed");
+      setError({ code: err?.code || "", message: err?.message || "Sandbox sign-in failed" });
     } finally {
       setBusy(false);
     }
@@ -81,13 +149,53 @@ export default function LoginPage() {
       </div>
 
       {error && (
-        <Banner tone="danger" title="Authentication Error">
-          {error}
+        <Banner
+          tone="danger"
+          title={error.code ? `Authentication Error (${error.code})` : "Authentication Error"}
+        >
+          {error.message}
+        </Banner>
+      )}
+
+      {notice && (
+        <Banner tone="info" title="Account Verification">
+          {notice}
         </Banner>
       )}
 
       <div className="rb-grid-2">
-        <Card title="Amazon Cognito Sign In" subtitle="Direct USER_PASSWORD_AUTH against Cognito User Pool">
+        <Card
+          title={
+            mode === "signin"
+              ? "Amazon Cognito Sign In"
+              : mode === "signup"
+              ? "Create Account (Volunteer)"
+              : "Verify Email Code"
+          }
+          subtitle="Direct Cognito auth against RaatBaseraUserPool (Volunteers self-signup; Wardens admin-provisioned)"
+          actions={
+            <div className="rb-row">
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "signin" ? "primary" : "secondary"}
+                disabled={busy}
+                onClick={() => switchMode("signin")}
+              >
+                Sign In
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={mode === "signup" ? "primary" : "secondary"}
+                disabled={busy}
+                onClick={() => switchMode("signup")}
+              >
+                Create Account (Volunteer)
+              </Button>
+            </div>
+          }
+        >
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <div className="rb-field">
               <label className="rb-label" htmlFor="login-email">
@@ -98,30 +206,86 @@ export default function LoginPage() {
                 type="email"
                 required
                 className="rb-input"
-                placeholder="volunteer-demo@raatbasera.in"
+                placeholder="volunteer@raatbasera.in"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
 
-            <div className="rb-field">
-              <label className="rb-label" htmlFor="login-password">
-                Password
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                required
-                className="rb-input"
-                placeholder="Enter Cognito password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+            {mode !== "verify" && (
+              <div className="rb-field">
+                <label className="rb-label" htmlFor="login-password">
+                  Password
+                </label>
+                <input
+                  id="login-password"
+                  type="password"
+                  required
+                  className="rb-input"
+                  placeholder={
+                    mode === "signup"
+                      ? "Min 8 chars (upper, lower, number, symbol)"
+                      : "Enter Cognito password"
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+            )}
 
-            <Button type="submit" variant="primary" disabled={busy}>
-              {busy ? "Signing In..." : "Sign In"}
-            </Button>
+            {mode === "verify" && (
+              <div className="rb-field">
+                <label className="rb-label" htmlFor="verify-code">
+                  Email Verification Code
+                </label>
+                <input
+                  id="verify-code"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  className="rb-input rb-mono"
+                  placeholder="6-digit code from email"
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value.replace(/\s+/g, ""))}
+                />
+              </div>
+            )}
+
+            {mode === "signup" && (
+              <p className="rb-muted" style={{ margin: 0, fontSize: "12px" }}>
+                Self-signup assigns the <strong>Volunteers</strong> group upon email confirmation. Shelter{" "}
+                <strong>Wardens</strong> are provisioned by an administrator.
+              </p>
+            )}
+
+            <div className="rb-row">
+              <Button type="submit" variant="primary" disabled={busy}>
+                {busy
+                  ? "Please wait..."
+                  : mode === "signin"
+                  ? "Sign In"
+                  : mode === "signup"
+                  ? "Create Volunteer Account"
+                  : "Verify & Sign In"}
+              </Button>
+
+              {mode === "verify" && (
+                <>
+                  <Button type="button" size="sm" disabled={busy} onClick={handleResendCode}>
+                    Resend Code
+                  </Button>
+                  <Button type="button" size="sm" disabled={busy} onClick={() => switchMode("signin")}>
+                    Back to Sign In
+                  </Button>
+                </>
+              )}
+
+              {mode === "signin" && (
+                <Button type="button" size="sm" disabled={busy} onClick={() => switchMode("verify")}>
+                  Have a Code? Verify Email
+                </Button>
+              )}
+            </div>
           </form>
         </Card>
 

@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { signInDemoAccount, signInWithCognito } from "../api/cognitoAuth.js";
+import {
+  confirmSignUpWithCognito,
+  resendSignUpCodeWithCognito,
+  signInDemoAccount,
+  signInWithCognito,
+  signUpWithCognito,
+} from "../api/cognitoAuth.js";
 import { setAuthTokenGetter } from "../api/client.js";
 import { clearRouteMemory } from "./useRouteMemory.js";
 
@@ -99,6 +105,18 @@ export function AuthProvider({ children }) {
     [persistSession]
   );
 
+  const signUp = useCallback((email, password) => signUpWithCognito(email, password), []);
+
+  const confirmSignUp = useCallback(
+    (email, code) => confirmSignUpWithCognito(email, code),
+    []
+  );
+
+  const resendSignUpCode = useCallback(
+    (email) => resendSignUpCodeWithCognito(email),
+    []
+  );
+
   const signInDemo = useCallback(
     async (roleKey, explicitLanding) => {
       const next = await signInDemoAccount(roleKey);
@@ -132,6 +150,9 @@ export function AuthProvider({ children }) {
     isVolunteer: Boolean(session?.user?.groups?.includes("Volunteers")),
     isWarden: Boolean(session?.user?.groups?.includes("Wardens")),
     signIn,
+    signUp,
+    confirmSignUp,
+    resendSignUpCode,
     signInDemo,
     signOut,
   };

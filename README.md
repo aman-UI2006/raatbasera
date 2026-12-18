@@ -14,7 +14,7 @@ RaatBasera v1 is a serverless bed reservation and shelter coordination system bu
 - **Step Functions State Machine:** `RaatBaseraHoldTimer` (`STANDARD`, supports `StopExecution`)
 - **SNS Topic:** `RaatBaseraWardenAlerts`
 
-> **Routing Note (Amplify Gen 3):** Prebuilt static SPA shells (`/`, `/login`, `/map`, `/war-room`, `/warden`, `/shelters/SH-01`) return HTTP `200`. Un-seeded arbitrary deep links (for example direct HTTP refresh on `/shelters/SH-02`) return `404` at the Amplify Gen 3 edge, so navigate from `/` via the in-app navigation bar rather than refreshing arbitrary shelter IDs directly.
+> **Routing Note (Amplify Gen 3):** Prebuilt static SPA shells (`/`, `/login`, `/map`, `/war-room`, `/warden`, `/shelters/SH-01`..`/shelters/SH-06`) return HTTP `200`. Any un-seeded arbitrary deep link outside those prebuilt shells (for example direct HTTP refresh on `/shelters/SH-99`) returns `404` at the Amplify Gen 3 edge, so navigate from `/` via the in-app navigation bar rather than refreshing arbitrary paths directly.
 
 ---
 

@@ -1,6 +1,6 @@
 # RaatBasera v1 — Real-Time Night Shelter Bed Dispatch (AWS Winter Hacks 2026)
 
-RaatBasera v1 is a serverless bed reservation and shelter coordination system built on AWS (`ap-southeast-2` / Sydney), preventing double-booking across competing volunteer rescue vans via atomic DynamoDB transactions, Step Functions hold timers, and Cognito role-based access control.
+RaatBasera v1 is a serverless bed reservation and shelter coordination system built on AWS (`ap-southeast-2` / Sydney — selected because the account Organization SCP blocks `ap-south-1` and global `s3 ls` while allowing `ap-southeast-2`), preventing double-booking across competing volunteer rescue vans via atomic DynamoDB transactions, Step Functions hold timers, and Cognito role-based access control.
 
 ---
 
@@ -14,7 +14,7 @@ RaatBasera v1 is a serverless bed reservation and shelter coordination system bu
 - **Step Functions State Machine:** `RaatBaseraHoldTimer` (`STANDARD`, supports `StopExecution`)
 - **SNS Topic:** `RaatBaseraWardenAlerts`
 
-> **Routing Note (Amplify Gen 3):** Prebuilt static SPA shells (`/`, `/login`, `/map`, `/war-room`, `/warden`, `/shelters/SH-01`) return HTTP `200`. For arbitrary shelter deep links (for example `/shelters/SH-02`), navigate from `/` via the in-app navigation bar rather than refreshing directly at the edge.
+> **Routing Note (Amplify Gen 3):** Prebuilt static SPA shells (`/`, `/login`, `/map`, `/war-room`, `/warden`, `/shelters/SH-01`) return HTTP `200`. Un-seeded arbitrary deep links (for example direct HTTP refresh on `/shelters/SH-02`) return `404` at the Amplify Gen 3 edge, so navigate from `/` via the in-app navigation bar rather than refreshing arbitrary shelter IDs directly.
 
 ---
 
@@ -23,7 +23,7 @@ RaatBasera v1 is a serverless bed reservation and shelter coordination system bu
 1. **AWS Amplify:** Hosts the Vite + React + Leaflet frontend (`frontend/`).
 2. **Amazon Cognito:** Issues JWTs (`Volunteers` and `Wardens` groups) via `USER_PASSWORD_AUTH`. Self-signup (`SignUp` + `ConfirmSignUp` on `/login`) triggers `PostConfirmationFunction` to provision newly verified accounts strictly into the **`Volunteers`** group only; **`Wardens`** accounts are strictly admin-provisioned.
 3. **Amazon API Gateway (HTTP API v2):** Enforces `CognitoAuthorizer` by default; keeps `GET /health` public (`Authorizer: NONE`).
-4. **AWS Lambda (Python 3.12):** 3-layer backend (`backend/src/handlers/`, `services/`, `repositories/`) plus `PostConfirmationFunction` across 10 least-privilege functions.
+4. **AWS Lambda (Python 3.12):** 3-layer backend (`backend/src/handlers/`, `services/`, `repositories/`) plus `PostConfirmationFunction` across 10 least-privilege functions, including split-screen `volunteer_label` sync (`POST /holds` -> DynamoDB `HOLD#` -> `GET /holds` -> 4s polling + `BroadcastChannel` + Warden incoming-hold banners).
 5. **Amazon DynamoDB:** Single-table design (`RaatBaseraTable`) storing `METADATA`, `BED#<label>` (`AVAILABLE` | `HELD` | `OCCUPIED`), and `HOLD#<hold_id>` (`ACTIVE` | `CHECKED_IN` | `EXPIRED`). Available bed counts are always computed dynamically from `BED#` items.
 6. **AWS Step Functions (`STANDARD`):** Tracks hold lifecycles (`720s` + `180s` production; `12s` + `3s` demo mode) and is cancelled best-effort on warden check-in via `StopExecution`.
 7. **Amazon SNS:** Publishes hold-expiry warnings to wardens without exposing the volunteer's 4-digit `pickup_code`.
@@ -90,3 +90,12 @@ python scripts/stress_test.py --requests 50 --concurrency 8
 - `scripts/create_demo_users.py` — Provisions sandbox Cognito accounts (`Volunteers` & `Wardens`).
 - `scripts/test_phase3a.py` / `scripts/test_phase3b.py` — End-to-end verification for Step Functions, SNS alerts, Cognito JWTs, RBAC `403` guards, and privacy filtering.
 - `scripts/stress_test.py` — Configurable authenticated concurrency test (`--requests`, `--concurrency`, `--shelter`, `--bed`).
+
+---
+
+## Scope Boundaries (Deferred / Absent in v1)
+
+The following items from earlier architectural sketches are intentionally deferred to v2 / absent from the deployed stack:
+- `IDEMP#<req_key>` client idempotency keys and DynamoDB Streams
+- Amazon Verified Permissions (Cedar), AWS AppSync Events, Strands Agents, and Amazon Transcribe
+- Partial check-in, walk-in / maintenance / check-out toggles, Tier-2 overflow, and continuous `watchPosition` GPS tracking

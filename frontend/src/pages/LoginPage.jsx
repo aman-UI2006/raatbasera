@@ -13,6 +13,30 @@ import {
 } from "../components/Visuals.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 
+const DISPATCH_PILLARS = [
+  {
+    key: "race",
+    label: "Race Conditions",
+    quote:
+      "When two patrol vans request the same bed in the same millisecond, only one commits—the other reroutes immediately.",
+    takeaway: "Atomic DynamoDB TransactWriteItems + 409 fallback bed routing",
+  },
+  {
+    key: "freshness",
+    label: "Freshness",
+    quote:
+      "Stale lists leave families at locked gates; shelters must verify capacity every two hours or turn unverified.",
+    takeaway: "2-Hr Warden heartbeat enforced on every hold ConditionCheck",
+  },
+  {
+    key: "release",
+    label: "Auto-Release",
+    quote:
+      "Unclaimed holds never stall overnight—Step Functions alerts the warden and frees unconfirmed beds on schedule.",
+    takeaway: "Standard Step Functions TTL timer with StopExecution on check-in",
+  },
+];
+
 export default function LoginPage() {
   const {
     signIn,
@@ -34,35 +58,26 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
   const [health, setHealth] = useState({ state: "loading", detail: "Checking /health..." });
+  const [activePillarKey, setActivePillarKey] = useState("race");
   const [sandboxFocusPulse, setSandboxFocusPulse] = useState(false);
-  const [authFocusPulse, setAuthFocusPulse] = useState(false);
   const sandboxRef = useRef(null);
   const authPanelRef = useRef(null);
-  const pulseTimerRef = useRef(null);
 
-  const triggerPulse = (setter) => {
-    if (pulseTimerRef.current) {
-      window.clearTimeout(pulseTimerRef.current);
-    }
-    setSandboxFocusPulse(false);
-    setAuthFocusPulse(false);
-    setter(true);
-    pulseTimerRef.current = window.setTimeout(() => {
-      setter(false);
-      pulseTimerRef.current = null;
-    }, 1100);
-  };
+  const activePillar =
+    DISPATCH_PILLARS.find((p) => p.key === activePillarKey) || DISPATCH_PILLARS[0];
 
   const handlePreviewRaceFlow = () => {
-    sandboxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    triggerPulse(setSandboxFocusPulse);
+    setActivePillarKey("race");
+    sandboxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setSandboxFocusPulse(true);
+    setTimeout(() => setSandboxFocusPulse(false), 900);
   };
 
   const handleInspectRbac = () => {
-    authPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-    triggerPulse(setAuthFocusPulse);
+    setActivePillarKey("freshness");
+    authPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     const emailInput = document.getElementById("login-email");
-    emailInput?.focus({ preventScroll: true });
+    emailInput?.focus();
   };
 
   useEffect(() => {
@@ -82,9 +97,6 @@ export default function LoginPage() {
       });
     return () => {
       active = false;
-      if (pulseTimerRef.current) {
-        window.clearTimeout(pulseTimerRef.current);
-      }
     };
   }, []);
 
@@ -196,15 +208,14 @@ export default function LoginPage() {
       <div className="rb-login-editorial">
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
-          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between", alignItems: "center" }}>
-            <div className="rb-row" style={{ gap: "14px", alignItems: "center" }}>
+          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
+            <div className="rb-row" style={{ gap: "14px" }}>
               <WinterRescueEmblem size={64} />
-              <div className="rb-logo-quote" aria-label="रात का सहारा. / VERIFIED. / Every Night.">
-                <span className="rb-logo-quote-hi">रात का सहारा.</span>
-                <span className="rb-logo-quote-sep" aria-hidden="true">/</span>
-                <span className="rb-logo-quote-verified">VERIFIED.</span>
-                <span className="rb-logo-quote-sep" aria-hidden="true">/</span>
-                <span className="rb-logo-quote-en">Every Night.</span>
+              <div className="rb-bilingual-lockup" aria-label="RaatBasera bilingual mark">
+                <div className="rb-bilingual-text">
+                  <span className="rb-bilingual-hi">रात बसेरा</span>
+                  <span className="rb-bilingual-en">RAATBASERA</span>
+                </div>
               </div>
             </div>
             <span className="rb-region-pill">
@@ -213,8 +224,8 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <div className="rb-hero-headline-row">
-            <div className="rb-hero-copy">
+          <div className="rb-hero-split">
+            <div>
               <h1 className="rb-hero-title rb-hero-stacked" style={{ marginBottom: "12px" }}>
                 <span>Every Bed</span>
                 <span>
@@ -223,26 +234,43 @@ export default function LoginPage() {
                 <span>Every Night.</span>
               </h1>
 
-              <p style={{ margin: 0, maxWidth: "46ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
-                Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
-              </p>
-            </div>
+              <div className="rb-quote-switcher">
+                <div className="rb-quote-tabs" role="tablist" aria-label="Dispatch architecture pillars">
+                  {DISPATCH_PILLARS.map((pillar) => {
+                    const isActive = pillar.key === activePillar.key;
+                    return (
+                      <button
+                        key={pillar.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        className={`rb-quote-tab ${isActive ? "active" : ""}`.trim()}
+                        onClick={() => setActivePillarKey(pillar.key)}
+                      >
+                        {pillar.label}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <div className="rb-hero-lockup-slot">
-              <div className="rb-bilingual-lockup rb-bilingual-lockup--hero" aria-label="RaatBasera bilingual mark">
-                <div className="rb-bilingual-text">
-                  <span className="rb-bilingual-hi">रात बसेरा</span>
-                  <span className="rb-bilingual-en">RAATBASERA</span>
+                <div key={activePillar.key} className="rb-quote-card rb-quote-fade" role="tabpanel">
+                  <p className="rb-quote-text">&ldquo;{activePillar.quote}&rdquo;</p>
+                  <div className="rb-quote-takeaway">{activePillar.takeaway}</div>
+                </div>
+
+                <div className="rb-stat-chips">
+                  <span className="rb-stat-chip">0 Double-Bookings</span>
+                  <span className="rb-stat-chip">2-Hr Heartbeat</span>
+                  <span className="rb-stat-chip">15m Hold TTL</span>
                 </div>
               </div>
             </div>
-          </div>
 
-          <section
-            ref={sandboxRef}
-            className={`rb-sandbox-spotlight ${sandboxFocusPulse ? "rb-sandbox-spotlight--pulse" : ""}`.trim()}
-            aria-label="1-Click Simulation Sandbox"
-          >
+            <section
+              ref={sandboxRef}
+              className={`rb-sandbox-spotlight ${sandboxFocusPulse ? "rb-sandbox-spotlight--pulse" : ""}`.trim()}
+              aria-label="1-Click Simulation Sandbox"
+            >
               <div className="rb-sandbox-header">
                 <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
                   <h2 className="rb-sandbox-title">1-CLICK SIMULATION SANDBOX</h2>
@@ -288,10 +316,11 @@ export default function LoginPage() {
                 Concurrency Verified · 15s Demo TTL · 403 Role-Based Guardrails · Step Functions Auto-Release
               </div>
             </section>
+          </div>
 
           <div className="rb-hero-lower-rule">
             <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-              Volunteers self-register via email OTP and start on an unlinked real-location prototype map with opt-in simulation fixtures; Warden accounts are admin-provisioned.
+              Volunteers self-register via email OTP on an unlinked prototype map with opt-in simulation; Wardens are admin-provisioned.
             </div>
             <div className="rb-preview-triggers">
               <Button type="button" size="sm" onClick={handlePreviewRaceFlow}>
@@ -312,7 +341,7 @@ export default function LoginPage() {
 
         <div ref={authPanelRef} className="rb-enter rb-enter--2">
           <Card
-            className={`rb-auth-dock ${authFocusPulse ? "rb-auth-dock--pulse" : ""}`.trim()}
+            className="rb-auth-dock"
             title={
               mode === "signin"
                 ? "Amazon Cognito Sign In"

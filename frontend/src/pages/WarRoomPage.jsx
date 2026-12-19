@@ -613,7 +613,7 @@ export default function WarRoomPage() {
         <div className="rb-row" style={{ fontSize: "12px", flexWrap: "wrap" }}>
           {isSandbox ? (
             <div className="rb-row" style={{ flexWrap: "wrap" }}>
-              <StatusTag status="SIMULATION" text="JUDGE SANDBOX" />
+              <StatusTag status="SIMULATION" text="SIMULATION SANDBOX" />
               <StatusTag
                 status={vans ? "VERIFIED" : "UNVERIFIED"}
                 text={vans ? "3 Cognito JWTs Ready (Van #1, Van #2, Warden)" : "Initializing Cognito JWTs..."}

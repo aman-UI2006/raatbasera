@@ -43,7 +43,6 @@ export default function AppShell({ children }) {
             <NavLink to="/map" state={{ from: location.pathname }} className="rb-brand">
               <WinterRescueEmblem size={42} />
               <span>RaatBasera</span>
-              <span className="rb-brand-code">v1</span>
             </NavLink>
             <nav className="rb-nav" aria-label="Primary navigation">
               <NavLink
@@ -86,7 +85,7 @@ export default function AppShell({ children }) {
                 </div>
               )}
               {authMode === "sandbox" && (
-                <StatusTag status="SIMULATION" text="JUDGE SANDBOX" />
+                <StatusTag status="SIMULATION" text="SIMULATION SANDBOX" />
               )}
               <div className="rb-user-meta">
                 <div>

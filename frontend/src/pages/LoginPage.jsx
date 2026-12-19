@@ -40,9 +40,10 @@ export default function LoginPage() {
     getHealth()
       .then((res) => {
         if (!active) return;
+        const serviceName = String(res.service || "raatbasera").replace(/-v\d+$/i, "");
         setHealth({
           state: "ok",
-          detail: `${res.service} | ${res.region} | ${res.table} | 100% AWS Serverless Native`,
+          detail: `${serviceName} | ${res.region} | ${res.table} | 100% AWS Serverless Native`,
         });
       })
       .catch((err) => {
@@ -197,10 +198,10 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <section className="rb-sandbox-spotlight" aria-label="1-Click Judge Sandbox">
+            <section className="rb-sandbox-spotlight" aria-label="1-Click Simulation Sandbox">
               <div className="rb-sandbox-header">
                 <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
-                  <h2 className="rb-sandbox-title">1-CLICK JUDGE SANDBOX</h2>
+                  <h2 className="rb-sandbox-title">1-CLICK SIMULATION SANDBOX</h2>
                   <span className="rb-sandbox-badge">
                     REAL COGNITO JWT AUTHORIZER · FULLY PROVISIONED
                   </span>

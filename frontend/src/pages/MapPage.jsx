@@ -47,145 +47,49 @@ function getShelterDisplayNumber(shelterId, fallbackIndex) {
   return Number.isFinite(num) && num > 0 ? num : fallbackIndex + 1;
 }
 
-function projectToPx(lat, lng, zoom) {
-  const scale = 256 * Math.pow(2, zoom);
-  const x = ((lng + 180) / 360) * scale;
-  const clampedLat = Math.max(-85, Math.min(85, lat));
-  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
-  const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
-  return [x, y];
-}
+function computeDelhiShelterPositions(shelters) {
+  if (!shelters || shelters.length === 0) return [];
 
-function unprojectFromPx(x, y, zoom) {
-  const scale = 256 * Math.pow(2, zoom);
-  const lng = (x / scale) * 360 - 180;
-  const n = Math.PI - (2 * Math.PI * y) / scale;
-  const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-  return [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
-}
-
-function computeScatterLayout(shelters, zoomLevel) {
-  if (!shelters || shelters.length === 0) {
-    return { items: [], zones: [] };
-  }
-
-  const zoom = zoomLevel || 11.5;
-  const ordered = [...shelters]
+  const MIN_SEP_KM = 2.2;
+  const items = [...shelters]
     .sort((a, b) => String(a.shelter_id).localeCompare(String(b.shelter_id)))
-    .map((s, idx) => {
-      const [px, py] = projectToPx(Number(s.lat), Number(s.lng), zoom);
-      return {
-        shelter: s,
-        badgeNum: getShelterDisplayNumber(s.shelter_id, idx),
-        px,
-        py,
-      };
-    });
+    .map((s, idx) => ({
+      shelter: s,
+      badgeNum: getShelterDisplayNumber(s.shelter_id, idx),
+      displayLat: Number(s.lat),
+      displayLng: Number(s.lng),
+    }));
 
-  // Group any shelters whose rendered centers sit within 96px on screen
-  const CLUSTER_PX = 96;
-  const MIN_SEP_PX = 88;
-  const visited = new Set();
-  const clusters = [];
+  // Small fixed geographic separation only for tight <2.2 km pairs; stays pinned in Delhi across all zoom levels
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (let i = 0; i < items.length; i += 1) {
+      for (let j = i + 1; j < items.length; j += 1) {
+        const a = items[i];
+        const b = items[j];
+        const distKm = haversineKm(a.displayLat, a.displayLng, b.displayLat, b.displayLng);
+        if (distKm >= MIN_SEP_KM) continue;
 
-  for (let i = 0; i < ordered.length; i += 1) {
-    const seed = ordered[i];
-    if (visited.has(seed.shelter.shelter_id)) continue;
-    visited.add(seed.shelter.shelter_id);
-    const group = [seed];
-    const queue = [seed];
+        const dLat = b.displayLat - a.displayLat;
+        const dLng = b.displayLng - a.displayLng;
+        const angle =
+          Math.abs(dLat) + Math.abs(dLng) > 1e-6
+            ? Math.atan2(dLat, dLng)
+            : (Math.PI / 4) * ((i + j) % 4 + 1);
 
-    while (queue.length > 0) {
-      const cur = queue.shift();
-      for (let j = 0; j < ordered.length; j += 1) {
-        const cand = ordered[j];
-        if (visited.has(cand.shelter.shelter_id)) continue;
-        const distPx = Math.hypot(cur.px - cand.px, cur.py - cand.py);
-        if (distPx <= CLUSTER_PX) {
-          visited.add(cand.shelter.shelter_id);
-          group.push(cand);
-          queue.push(cand);
-        }
+        const pushKm = (MIN_SEP_KM - distKm) / 2 + 0.08;
+        const deltaLat = (Math.sin(angle) * pushKm) / 111.0;
+        const deltaLng =
+          (Math.cos(angle) * pushKm) / (111.0 * Math.cos((a.displayLat * Math.PI) / 180));
+
+        a.displayLat = Number((a.displayLat - deltaLat).toFixed(6));
+        a.displayLng = Number((a.displayLng - deltaLng).toFixed(6));
+        b.displayLat = Number((b.displayLat + deltaLat).toFixed(6));
+        b.displayLng = Number((b.displayLng + deltaLng).toFixed(6));
       }
     }
-    clusters.push(group);
   }
 
-  const items = [];
-  const zones = [];
-
-  clusters.forEach((group) => {
-    if (group.length === 1) {
-      const only = group[0];
-      items.push({
-        shelter: only.shelter,
-        badgeNum: only.badgeNum,
-        displayLat: only.shelter.lat,
-        displayLng: only.shelter.lng,
-        scattered: false,
-      });
-      return;
-    }
-
-    const centerLat =
-      group.reduce((acc, g) => acc + Number(g.shelter.lat), 0) / group.length;
-    const centerLng =
-      group.reduce((acc, g) => acc + Number(g.shelter.lng), 0) / group.length;
-    const [cx, cy] = projectToPx(centerLat, centerLng, zoom);
-    const radiusPx =
-      group.length === 2
-        ? Math.ceil(MIN_SEP_PX / 2)
-        : Math.max(44, Math.ceil(MIN_SEP_PX / (2 * Math.sin(Math.PI / group.length))));
-
-    let maxDistKm = 0;
-    group.forEach((entry, idx) => {
-      const angle = (2 * Math.PI * idx) / group.length - Math.PI / 5;
-      const [displayLat, displayLng] = unprojectFromPx(
-        cx + Math.cos(angle) * radiusPx,
-        cy + Math.sin(angle) * radiusPx,
-        zoom
-      );
-      const radialKm = haversineKm(centerLat, centerLng, displayLat, displayLng);
-      if (radialKm > maxDistKm) maxDistKm = radialKm;
-      items.push({
-        shelter: entry.shelter,
-        badgeNum: entry.badgeNum,
-        displayLat,
-        displayLng,
-        scattered: true,
-      });
-    });
-
-    zones.push({
-      centerLat,
-      centerLng,
-      radiusMeters: Math.max(480, Math.round((maxDistKm + 0.35) * 1000)),
-      count: group.length,
-    });
-  });
-
-  return { items, zones };
-}
-
-function getVanAvoidanceCoords(vanPos, shelterItems, zoomLevel) {
-  if (!shelterItems || shelterItems.length === 0) return vanPos;
-  const zoom = zoomLevel || 11.5;
-  let [vx, vy] = projectToPx(Number(vanPos[0]), Number(vanPos[1]), zoom);
-  const MIN_CLEARANCE_PX = 68;
-
-  for (let i = 0; i < shelterItems.length; i += 1) {
-    const item = shelterItems[i];
-    const [sx, sy] = projectToPx(Number(item.displayLat), Number(item.displayLng), zoom);
-    const dx = vx - sx;
-    const dy = vy - sy;
-    const dist = Math.hypot(dx, dy);
-    if (dist < MIN_CLEARANCE_PX) {
-      const angle = dist > 0.5 ? Math.atan2(dy, dx) : -Math.PI / 4;
-      vx = sx + Math.cos(angle) * MIN_CLEARANCE_PX;
-      vy = sy + Math.sin(angle) * MIN_CLEARANCE_PX;
-    }
-  }
-  return unprojectFromPx(vx, vy, zoom);
+  return items;
 }
 
 function getAccuracyTier(accuracyMeters) {
@@ -240,7 +144,6 @@ export default function MapPage() {
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [selectedShelterId, setSelectedShelterId] = useState(null);
-  const [mapZoom, setMapZoom] = useState(() => (isLiveUnlinked ? NEUTRAL_FALLBACK_CENTER.zoom : 12));
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -436,6 +339,7 @@ export default function MapPage() {
     const map = L.map(mapContainerRef.current, {
       center: [origin.lat, origin.lng],
       zoom: isLiveUnlinked ? NEUTRAL_FALLBACK_CENTER.zoom : 12,
+      minZoom: 4,
     });
 
     L.tileLayer(TILE_URL, {
@@ -449,9 +353,6 @@ export default function MapPage() {
     const vanLayer = L.layerGroup().addTo(map);
     map.on("click", (e) => {
       manualPinHandlerRef.current?.(e.latlng.lat, e.latlng.lng);
-    });
-    map.on("zoomend", () => {
-      setMapZoom(map.getZoom());
     });
 
     mapInstanceRef.current = map;
@@ -481,28 +382,28 @@ export default function MapPage() {
     }
   }, [origin.lat, origin.lng]);
 
-  const scatterLayout = useMemo(
-    () => computeScatterLayout(rankedShelters, mapZoom),
-    [rankedShelters, mapZoom]
+  const shelterPositions = useMemo(
+    () => computeDelhiShelterPositions(rankedShelters),
+    [rankedShelters]
   );
 
   const displayCoordByShelterId = useMemo(() => {
     const map = new Map();
-    scatterLayout.items.forEach((item) => {
+    shelterPositions.forEach((item) => {
       map.set(item.shelter.shelter_id, [item.displayLat, item.displayLng]);
     });
     return map;
-  }, [scatterLayout]);
+  }, [shelterPositions]);
 
   const badgeNumByShelterId = useMemo(() => {
     const map = new Map();
-    scatterLayout.items.forEach((item) => {
+    shelterPositions.forEach((item) => {
       map.set(item.shelter.shelter_id, item.badgeNum);
     });
     return map;
-  }, [scatterLayout]);
+  }, [shelterPositions]);
 
-  // Render origin, circled dispatch zone, scattered shelter pins with leader lines, and origin route
+  // Render origin, fixed Delhi-pinned shelter markers, and active origin route (zero cluster circles)
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layer = markersLayerRef.current;
@@ -548,19 +449,6 @@ export default function MapPage() {
       return;
     }
 
-    // Circled dispatch zone around clustered shelters so overlapping pins stay clearly grouped
-    scatterLayout.zones.forEach((zone) => {
-      L.circle([zone.centerLat, zone.centerLng], {
-        radius: zone.radiusMeters,
-        color: "#1d4ed8",
-        fillColor: "#3b82f6",
-        fillOpacity: 0.06,
-        weight: 1.5,
-        dashArray: "5 5",
-        interactive: false,
-      }).addTo(layer);
-    });
-
     // Origin -> active shelter dashed line when no van is selected
     if (!fleet.selectedVanId && activeRouteShelter) {
       const routeMeta =
@@ -585,34 +473,9 @@ export default function MapPage() {
 
     const highlightedId = vanNearest?.shelter?.shelter_id || activeRouteShelter?.shelter_id || null;
 
-    scatterLayout.items.forEach(({ shelter: s, badgeNum, displayLat, displayLng, scattered }) => {
+    shelterPositions.forEach(({ shelter: s, badgeNum, displayLat, displayLng }) => {
       const styleMeta = SHELTER_STATUS_MAP[s.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
       const isHighlighted = highlightedId === s.shelter_id;
-
-      if (scattered) {
-        L.polyline(
-          [
-            [s.lat, s.lng],
-            [displayLat, displayLng],
-          ],
-          {
-            color: styleMeta.markerHex,
-            weight: 1.5,
-            dashArray: "2 4",
-            opacity: 0.7,
-            interactive: false,
-          }
-        ).addTo(layer);
-
-        L.circleMarker([s.lat, s.lng], {
-          radius: 3,
-          color: "#ffffff",
-          fillColor: styleMeta.markerHex,
-          fillOpacity: 0.95,
-          weight: 1.2,
-          interactive: false,
-        }).addTo(layer);
-      }
 
       const icon = L.divIcon({
         className: "",
@@ -687,7 +550,7 @@ export default function MapPage() {
     fleet.clearSelectedVan,
     vanNearest?.shelter?.shelter_id,
     rankedShelters,
-    scatterLayout,
+    shelterPositions,
     displayCoordByShelterId,
     activeRouteShelter,
     origin,
@@ -729,13 +592,8 @@ export default function MapPage() {
       vanNearest.shelter.lat,
       vanNearest.shelter.lng,
     ];
-    const vanDisplayPos = getVanAvoidanceCoords(
-      fleet.selectedVan.position,
-      scatterLayout.items,
-      mapZoom
-    );
     L.polyline(
-      [vanDisplayPos, targetCoords],
+      [fleet.selectedVan.position, targetCoords],
       {
         color: routeMeta.markerHex,
         weight: 3.5,
@@ -755,8 +613,6 @@ export default function MapPage() {
     fleet.selectedVan,
     vanNearest,
     displayCoordByShelterId,
-    scatterLayout.items,
-    mapZoom,
   ]);
 
   // Persistent GPU-gliding 3D markers for ambient simulated patrol vans
@@ -775,7 +631,7 @@ export default function MapPage() {
       const heading = Number(van.headingDeg || 0);
       // Side-profile 3D van artwork faces bottom-left (West); mirror horizontally when heading East (<= 180)
       const flipX = heading <= 180 ? -1 : 1;
-      const visualPos = getVanAvoidanceCoords(van.position, scatterLayout.items, mapZoom);
+      const visualPos = van.position;
       const existing = vanMarkersRef.current.get(van.id);
 
       if (existing) {
@@ -848,8 +704,6 @@ export default function MapPage() {
     fleet.vans,
     fleet.selectedVanId,
     fleet.selectVan,
-    scatterLayout.items,
-    mapZoom,
   ]);
 
   const applyLandmarkPreset = (presetId) => {

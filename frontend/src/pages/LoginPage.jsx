@@ -208,8 +208,13 @@ export default function LoginPage() {
       <div className="rb-login-editorial">
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
-          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
-            <WinterRescueEmblem size={64} />
+          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between", alignItems: "center" }}>
+            <div className="rb-header-brand">
+              <WinterRescueEmblem size={64} />
+              <span className="rb-hero-micro-tag">
+                Delhi-NCR Night Dispatch · Atomic Bed Locks
+              </span>
+            </div>
             <span className="rb-region-pill">
               <span className="rb-region-dot" aria-hidden="true" />
               <span>ap-southeast-2</span>

@@ -181,6 +181,31 @@ export default function LoginPage() {
             </p>
           </div>
 
+          <section className="rb-sandbox-spotlight" aria-label="1-Click Judge Sandbox">
+            <div className="rb-row" style={{ justifyContent: "space-between", gap: "8px" }}>
+              <span className="rb-sandbox-badge">JUDGE SANDBOX · REAL COGNITO JWT</span>
+            </div>
+            <h2 className="rb-sandbox-title">1-Click Judge Sandbox</h2>
+            <div className="rb-sandbox-actions">
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => handleSandboxSignIn("volunteer1", "/map")}
+              >
+                Sign In as Patrol Van #1 (Volunteer)
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={() => handleSandboxSignIn("warden", "/warden")}
+              >
+                Sign In as Shelter Warden
+              </Button>
+            </div>
+            <p className="rb-muted" style={{ margin: 0, fontSize: "12px" }}>
+              Enforces real HTTP API Cognito JWT verification, atomic DynamoDB locking, and 403 RBAC checks.
+            </p>
+          </section>
+
           <div
             style={{
               position: "relative",
@@ -326,30 +351,6 @@ export default function LoginPage() {
               )}
             </div>
           </form>
-        </Card>
-
-        <Card
-          title="1-Click Judge Sandbox"
-          subtitle="Signs in using real provisioned Cognito accounts & JWT Authorizer"
-        >
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            <Button
-              variant="primary"
-              disabled={busy}
-              onClick={() => handleSandboxSignIn("volunteer1", "/map")}
-            >
-              Sign In as Patrol Van #1 (Volunteer)
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() => handleSandboxSignIn("warden", "/warden")}
-            >
-              Sign In as Shelter Warden
-            </Button>
-            <p className="rb-muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
-              Sandbox roles enforce real HTTP API JWT checks and DynamoDB atomic locking.
-            </p>
-          </div>
         </Card>
         </div>
       </div>

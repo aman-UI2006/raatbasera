@@ -82,9 +82,9 @@ function computeScatterLayout(shelters, zoomLevel) {
       };
     });
 
-  // Group any shelters whose rendered centers sit within 82px on screen
-  const CLUSTER_PX = 82;
-  const MIN_SEP_PX = 78;
+  // Group any shelters whose rendered centers sit within 96px on screen
+  const CLUSTER_PX = 96;
+  const MIN_SEP_PX = 88;
   const visited = new Set();
   const clusters = [];
 
@@ -171,7 +171,7 @@ function getVanAvoidanceCoords(vanPos, shelterItems, zoomLevel) {
   if (!shelterItems || shelterItems.length === 0) return vanPos;
   const zoom = zoomLevel || 11.5;
   let [vx, vy] = projectToPx(Number(vanPos[0]), Number(vanPos[1]), zoom);
-  const MIN_CLEARANCE_PX = 54;
+  const MIN_CLEARANCE_PX = 68;
 
   for (let i = 0; i < shelterItems.length; i += 1) {
     const item = shelterItems[i];
@@ -677,7 +677,7 @@ export default function MapPage() {
           : []),
       ];
       const bounds = L.latLngBounds(allPoints);
-      map.fitBounds(bounds, { padding: [64, 64], maxZoom: 12 });
+      map.fitBounds(bounds, { padding: [44, 44], maxZoom: 12 });
       hasFittedBoundsRef.current = true;
     }
   }, [
@@ -706,10 +706,10 @@ export default function MapPage() {
     SIMULATED_VANS_INITIAL.forEach((van) => {
       if (!van.patrolWaypoints?.length) return;
       L.polyline([...van.patrolWaypoints, van.patrolWaypoints[0]], {
-        color: "#4338ca",
-        weight: 1.5,
-        dashArray: "3 7",
-        opacity: 0.28,
+        color: "#1d4ed8",
+        weight: 2,
+        dashArray: "5 7",
+        opacity: 0.36,
         interactive: false,
       }).addTo(loopLayer);
     });
@@ -738,9 +738,9 @@ export default function MapPage() {
       [vanDisplayPos, targetCoords],
       {
         color: routeMeta.markerHex,
-        weight: 3,
-        dashArray: "6 6",
-        opacity: 0.9,
+        weight: 3.5,
+        dashArray: "8 6",
+        opacity: 0.95,
       }
     )
       .bindTooltip(

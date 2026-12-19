@@ -55,8 +55,8 @@ export function useSimulatedFleet({ enabled = false } = {}) {
           const [curLat, curLng] = van.position;
           const distKm = haversineKm(curLat, curLng, targetPt[0], targetPt[1]);
           const bearing = computeBearing(curLat, curLng, targetPt[0], targetPt[1]);
-          // Continuous visual glide along ambient patrol loop (~22-26 km/h scaled cleanly)
-          const stepKm = (van.speedKmh / 3600) * (TICK_MS / 1000) * 3.5;
+          // Continuous visible patrol glide (~0.12 km/s demo pace) across outer loops
+          const stepKm = (van.speedKmh / 3600) * (TICK_MS / 1000) * 18;
 
           if (distKm <= Math.max(WAYPOINT_REACH_KM, stepKm)) {
             const nextIndex = (van.waypointIndex + 1) % waypoints.length;

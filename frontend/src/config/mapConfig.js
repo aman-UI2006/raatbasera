@@ -124,3 +124,70 @@ export function rankSheltersForDispatch(shelters, originLat, originLng) {
       return String(a.shelter_id).localeCompare(String(b.shelter_id));
     });
 }
+
+export const SIMULATED_VANS_INITIAL = [
+  {
+    id: "van-1",
+    label: "Van #1 (North Ring)",
+    position: [28.6695, 77.211],
+    headingDeg: 95,
+    speedKmh: 28,
+  },
+  {
+    id: "van-2",
+    label: "Van #2 (Central Ridge)",
+    position: [28.6289, 77.2065],
+    headingDeg: 40,
+    speedKmh: 26,
+  },
+  {
+    id: "van-3",
+    label: "Van #3 (Yamuna East)",
+    position: [28.6095, 77.274],
+    headingDeg: 185,
+    speedKmh: 30,
+  },
+];
+
+export function scoreShelterForFleet(shelter, lat, lng, preferredZone = null) {
+  const distanceKm = haversineKm(lat, lng, shelter.lat, shelter.lng);
+  const bearing = computeBearing(lat, lng, shelter.lat, shelter.lng);
+  const etaSec = Math.max(15, Math.round(((distanceKm * PATROL_ROAD_FACTOR) / 24) * 3600));
+  const verifiedScore = shelter.verified_status === "VERIFIED" ? 1000 : 0;
+  const availableBeds = Number(shelter.available_beds || 0);
+  const openScore = availableBeds > 0 ? 500 + availableBeds * 10 : -500;
+  const zoneBeds = preferredZone
+    ? Number(shelter.available_by_zone?.[preferredZone] || 0)
+    : Number(shelter.available_by_zone?.Senior || 0) +
+      Number(shelter.available_by_zone?.Family || 0) +
+      Number(shelter.available_by_zone?.General || 0);
+  const zoneScore = preferredZone ? (zoneBeds > 0 ? 150 + zoneBeds * 15 : 0) : zoneBeds * 5;
+  const score = verifiedScore + openScore + zoneScore - distanceKm * 25;
+  return { score, distanceKm: Number(distanceKm.toFixed(2)), bearing, etaSec };
+}
+
+export function pickBestCandidateShelter(
+  shelters,
+  lat,
+  lng,
+  { excludeIds = [], preferredZone = null } = {}
+) {
+  const candidates = (shelters || []).filter(
+    (s) =>
+      s.verified_status === "VERIFIED" &&
+      Number(s.available_beds || 0) > 0 &&
+      !excludeIds.includes(s.shelter_id)
+  );
+  if (candidates.length === 0) return null;
+
+  let best = null;
+  let bestMeta = null;
+  for (const s of candidates) {
+    const meta = scoreShelterForFleet(s, lat, lng, preferredZone);
+    if (!bestMeta || meta.score > bestMeta.score) {
+      best = s;
+      bestMeta = meta;
+    }
+  }
+  return best ? { shelter: best, ...bestMeta } : null;
+}

@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { getShelters } from "../api/client.js";
+import {
+  clearTelemetryLog,
+  getShelters,
+  getTelemetryLog,
+  subscribeTelemetry,
+} from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -22,6 +27,7 @@ import {
 import { SHELTER_STATUS_MAP, formatHeartbeatAge } from "../config/statusMap.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
+import { useSimulatedFleet } from "../hooks/useSimulatedFleet.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -44,15 +50,34 @@ export function getAccuracyTier(accuracyMeters) {
   return "approximate";
 }
 
+const VAN_STATUS_COLORS = {
+  idle: "#4b5563",
+  en_route: "#1d4ed8",
+  holding: "#b45309",
+  rerouted: "#7c3aed",
+  checked_in: "#15803d",
+};
+
+const VAN_STATUS_TAGS = {
+  idle: "UNVERIFIED",
+  en_route: "VERIFIED",
+  holding: "HELD",
+  rerouted: "HELD",
+  checked_in: "AVAILABLE",
+};
+
 export default function MapPage() {
   const navigate = useNavigate();
   const {
     authMode,
+    idToken,
+    isVolunteer,
     isLiveUnlinked,
     isSimulationMode,
     enterSimulationMode,
     exitSimulationMode,
   } = useAuth();
+  const fleetEnabled = isSimulationMode || authMode === "sandbox";
 
   const [selectedPreset, setSelectedPreset] = useState(() =>
     isLiveUnlinked ? "" : DELHI_NCR_PRESETS[0].id
@@ -85,6 +110,7 @@ export default function MapPage() {
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [copiedCoords, setCopiedCoords] = useState(false);
+  const [telemetry, setTelemetry] = useState(() => getTelemetryLog());
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -96,6 +122,8 @@ export default function MapPage() {
   const shouldRecenterRef = useRef(false);
   const manualPinHandlerRef = useRef(null);
   const prevUnlinkedRef = useRef(isLiveUnlinked);
+
+  useEffect(() => subscribeTelemetry((entries) => setTelemetry(entries)), []);
 
   const stopWatch = useCallback(() => {
     if (watchIdRef.current !== null && navigator.geolocation) {
@@ -121,7 +149,7 @@ export default function MapPage() {
     };
   }, []);
 
-  // Re-align map center cleanly when toggling between live_unlinked and simulation modes
+  // Re-align map origin cleanly when toggling between live_unlinked and simulation modes
   useEffect(() => {
     if (prevUnlinkedRef.current === isLiveUnlinked) return;
     prevUnlinkedRef.current = isLiveUnlinked;
@@ -145,6 +173,7 @@ export default function MapPage() {
         });
       }
     } else {
+      stopWatch();
       hasFittedBoundsRef.current = false;
       setFallbackActive(false);
       setGeoMessage("");
@@ -167,7 +196,7 @@ export default function MapPage() {
         });
       }
     }
-  }, [isLiveUnlinked, origin.lat, origin.lng, originMode]);
+  }, [isLiveUnlinked, origin.lat, origin.lng, originMode, stopWatch]);
 
   const isStale = Boolean(
     originMode === "gps_live" &&
@@ -177,7 +206,8 @@ export default function MapPage() {
   const accuracyTier = originMode === "gps_live" ? getAccuracyTier(origin.accuracyMeters) : null;
 
   const fetchShelters = useCallback(
-    ({ signal } = {}) => getShelters({ lat: origin.lat, lng: origin.lng, note: "Map refresh", signal }),
+    ({ signal } = {}) =>
+      getShelters({ lat: origin.lat, lng: origin.lng, note: "Map refresh", signal }),
     [origin.lat, origin.lng]
   );
 
@@ -220,7 +250,17 @@ export default function MapPage() {
     return counts;
   }, [rankedShelters]);
 
+  const fleet = useSimulatedFleet({
+    enabled: fleetEnabled,
+    shelters: rankedShelters,
+    origin,
+    isVolunteer,
+    token: idToken,
+    onApiMutated: refreshNow,
+  });
+
   manualPinHandlerRef.current = (rawLat, rawLng) => {
+    if (!isLiveUnlinked) return;
     stopWatch();
     const lat = Number(rawLat.toFixed(4));
     const lng = Number(rawLng.toFixed(4));
@@ -278,7 +318,7 @@ export default function MapPage() {
     }
   }, [origin.lat, origin.lng]);
 
-  // Render origin marker, GPS accuracy circle, dashed nearest-verified line, and shelter pins
+  // Render origin marker, shelters, nearest-verified route, and simulated patrol vans
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layer = markersLayerRef.current;
@@ -287,7 +327,7 @@ export default function MapPage() {
     layer.clearLayers();
     shelterMarkersRef.current.clear();
 
-    if (originMode === "gps_live" && origin.accuracyMeters > 0) {
+    if (isLiveUnlinked && originMode === "gps_live" && origin.accuracyMeters > 0) {
       L.circle([origin.lat, origin.lng], {
         radius: Math.min(origin.accuracyMeters, 3000),
         color: "#1d4ed8",
@@ -332,9 +372,9 @@ export default function MapPage() {
         ],
         {
           color: "#15803d",
-          weight: 2.5,
+          weight: 2,
           dashArray: "6 6",
-          opacity: 0.85,
+          opacity: 0.75,
         }
       ).addTo(layer);
     }
@@ -384,12 +424,75 @@ export default function MapPage() {
       shelterMarkersRef.current.set(s.shelter_id, marker);
     });
 
+    // Render simulated patrol vans & dashed route overlays (SIMULATION Client-Side Motion)
+    if (fleetEnabled) {
+      fleet.vans.forEach((van) => {
+        const color = VAN_STATUS_COLORS[van.status] || "#1d4ed8";
+        const target = van.targetShelterId
+          ? rankedShelters.find((s) => s.shelter_id === van.targetShelterId)
+          : null;
+
+        if (target && van.status !== "idle") {
+          L.polyline([van.position, [target.lat, target.lng]], {
+            color,
+            weight: 2.5,
+            dashArray: "5 5",
+            opacity: 0.9,
+          })
+            .bindTooltip(
+              `SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} -> ${escapeHtml(
+                target.shelter_id
+              )}`
+            )
+            .addTo(layer);
+        }
+
+        const shortTag = van.label.split(" ")[0] + " " + (van.label.split(" ")[1] || "");
+        const vanIcon = L.divIcon({
+          className: "",
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          html: `
+            <div title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)}" style="
+              width:34px;height:34px;border-radius:50%;
+              background:#ffffff;border:2px solid ${color};
+              display:flex;align-items:center;justify-content:center;
+              box-shadow:0 1px 3px rgba(0,0,0,0.25);
+            ">
+              <div style="transform:rotate(${Number(van.headingDeg || 0)}deg);line-height:1;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="${color}" aria-hidden="true">
+                  <path d="M12 2L19 21L12 17L5 21L12 2Z" />
+                </svg>
+              </div>
+            </div>
+          `,
+        });
+
+        const vanPopup = `
+          <div style="min-width:200px;font-family:sans-serif;font-size:12px;">
+            <div style="font-weight:700;color:${color};">SIMULATION (Client-Side Motion)</div>
+            <div style="font-weight:700;margin:4px 0;">${escapeHtml(van.label)} (${escapeHtml(
+          shortTag
+        )})</div>
+            <div>Status: <strong>${escapeHtml(van.status)}</strong></div>
+            <div>Target: <strong>${escapeHtml(van.targetShelterId || "None")}</strong></div>
+            <div>ETA: <strong>${van.etaSec ? `${van.etaSec}s` : "--"}</strong></div>
+            ${van.holdId ? `<div>Hold: <strong>${escapeHtml(van.holdId)}</strong></div>` : ""}
+            <div style="margin-top:4px;color:#4b5563;">${escapeHtml(van.note)}</div>
+          </div>
+        `;
+        L.marker(van.position, { icon: vanIcon, zIndexOffset: 600 })
+          .bindPopup(vanPopup)
+          .addTo(layer);
+      });
+    }
+
     if (rankedShelters.length > 0 && !hasFittedBoundsRef.current) {
       const bounds = L.latLngBounds(rankedShelters.map((s) => [s.lat, s.lng]));
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
       hasFittedBoundsRef.current = true;
     }
-  }, [isLiveUnlinked, rankedShelters, nearestVerified, origin, originMode, navigate]);
+  }, [isLiveUnlinked, fleetEnabled, fleet.vans, rankedShelters, nearestVerified, origin, originMode, navigate]);
 
   const applyLandmarkPreset = (presetId) => {
     if (isLiveUnlinked) return;
@@ -414,10 +517,6 @@ export default function MapPage() {
 
   const handlePresetChange = (e) => {
     applyLandmarkPreset(e.target.value);
-  };
-
-  const handleUseSelectedLandmark = () => {
-    applyLandmarkPreset(selectedPreset || DELHI_NCR_PRESETS[0].id);
   };
 
   const fallbackToDefault = useCallback(
@@ -456,6 +555,7 @@ export default function MapPage() {
 
   const handleGpsPosition = useCallback(
     (pos) => {
+      if (!isLiveUnlinked) return;
       const lat = Number(pos.coords.latitude.toFixed(4));
       const lng = Number(pos.coords.longitude.toFixed(4));
       const accuracyMeters = pos.coords.accuracy ? Math.round(pos.coords.accuracy) : null;
@@ -463,14 +563,6 @@ export default function MapPage() {
       const capturedAt = Math.floor((pos.timestamp || Date.now()) / 1000);
       const timeLabel = formatTimeFromEpoch(capturedAt);
       setNowSec(Math.floor(Date.now() / 1000));
-
-      if (!isLiveUnlinked && !isWithinDelhiNcr(lat, lng)) {
-        fallbackToDefault(
-          "granted",
-          `GPS fix (${lat}, ${lng}, ${tier}${accuracyMeters ? ` ±${accuracyMeters}m` : ""} at ${timeLabel}) is outside the 50 km Delhi-NCR patrol zone. Showing Delhi-NCR Center fallback.`
-        );
-        return;
-      }
 
       setGeoState("granted");
       setOriginMode("gps_live");
@@ -493,16 +585,15 @@ export default function MapPage() {
         capturedAt,
       });
     },
-    [fallbackToDefault, isLiveUnlinked]
+    [isLiveUnlinked]
   );
 
   const handleUseMyLocation = () => {
+    if (!isLiveUnlinked) return;
     if (!navigator.geolocation) {
       fallbackToDefault(
         "unavailable",
-        isLiveUnlinked
-          ? "Browser geolocation API is unavailable. Click the map to drop a Manual Pin or switch to Simulation Mode."
-          : "Browser geolocation API is unavailable. Using Delhi-NCR Center fallback."
+        "Browser geolocation API is unavailable. Click the map to drop a Manual Pin or switch to Simulation Mode."
       );
       return;
     }
@@ -517,9 +608,7 @@ export default function MapPage() {
         if (firstErr?.code === 1) {
           fallbackToDefault(
             "denied",
-            isLiveUnlinked
-              ? "Location permission denied. Click the map to drop a Manual Pin or retry GPS."
-              : "Location permission was denied. Using Delhi-NCR Center fallback."
+            "Location permission denied. Click the map to drop a Manual Pin or retry GPS."
           );
           return;
         }
@@ -530,23 +619,17 @@ export default function MapPage() {
             if (secondErr?.code === 1) {
               fallbackToDefault(
                 "denied",
-                isLiveUnlinked
-                  ? "Location permission denied. Click the map to drop a Manual Pin or retry GPS."
-                  : "Location permission was denied. Using Delhi-NCR Center fallback."
+                "Location permission denied. Click the map to drop a Manual Pin or retry GPS."
               );
             } else if (secondErr?.code === 3) {
               fallbackToDefault(
                 "timeout",
-                isLiveUnlinked
-                  ? "GPS timed out after high-accuracy (6s) and standard (12s) attempts. Drop a Manual Pin or retry."
-                  : "GPS timed out after high-accuracy (6s) and standard (12s) attempts. Using Delhi-NCR Center fallback."
+                "GPS timed out after high-accuracy (6s) and standard (12s) attempts. Drop a Manual Pin or retry."
               );
             } else {
               fallbackToDefault(
                 "unavailable",
-                isLiveUnlinked
-                  ? "Device position is currently unavailable. Drop a Manual Pin on the map."
-                  : "Device position is currently unavailable. Using Delhi-NCR Center fallback."
+                "Device position is currently unavailable. Drop a Manual Pin on the map."
               );
             }
           },
@@ -558,6 +641,7 @@ export default function MapPage() {
   };
 
   const handleToggleWatch = (checked) => {
+    if (!isLiveUnlinked) return;
     if (!checked) {
       stopWatch();
       return;
@@ -591,6 +675,17 @@ export default function MapPage() {
     );
   };
 
+  const handleCopyCoords = async () => {
+    if (originMode === "unshared") return;
+    try {
+      await navigator.clipboard.writeText(`${origin.lat}, ${origin.lng}`);
+      setCopiedCoords(true);
+      setTimeout(() => setCopiedCoords(false), 2000);
+    } catch {
+      setGeoMessage(`Coordinates: ${origin.lat}, ${origin.lng} (clipboard copy unavailable).`);
+    }
+  };
+
   const handleFocusNearestVerified = () => {
     const map = mapInstanceRef.current;
     if (!map || !nearestVerified) return;
@@ -601,17 +696,6 @@ export default function MapPage() {
     map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14 });
     const marker = shelterMarkersRef.current.get(nearestVerified.shelter_id);
     marker?.openPopup();
-  };
-
-  const handleCopyCoords = async () => {
-    if (originMode === "unshared") return;
-    try {
-      await navigator.clipboard.writeText(`${origin.lat}, ${origin.lng}`);
-      setCopiedCoords(true);
-      setTimeout(() => setCopiedCoords(false), 2000);
-    } catch {
-      setGeoMessage(`Coordinates: ${origin.lat}, ${origin.lng} (clipboard copy unavailable).`);
-    }
   };
 
   const confidenceBadge = (() => {
@@ -638,15 +722,9 @@ export default function MapPage() {
             : `Neutral Map (${geoState})`,
       };
     }
-    if (fallbackActive) {
-      return {
-        status: "UNVERIFIED",
-        text: `Fallback: ${origin.label} (GPS ${geoState})`,
-      };
-    }
     return {
       status: "VERIFIED",
-      text: `Landmark Preset: ${origin.label} (GPS not requested)`,
+      text: `Dispatch Landmark: ${origin.label}`,
     };
   })();
 
@@ -655,30 +733,49 @@ export default function MapPage() {
       {authMode === "real" && isSimulationMode && (
         <Banner
           tone="warning"
-          title="SIMULATION — Seeded Delhi-NCR Reference Fixtures Only"
+          title="SIMULATION (Client-Side Motion) — Seeded Reference Fixtures Only"
           action={
             <Button size="sm" onClick={exitSimulationMode}>
               Exit Simulation Mode
             </Button>
           }
         >
-          Viewing seeded reference shelters (SH-01..SH-06) for prototype evaluation — NOT live official
-          government or municipal shelter inventory. Backend Cognito RBAC remains strictly enforced.
+          Viewing seeded reference shelters (SH-01..SH-06) and simulated patrol vans — NOT live official
+          government or GNSS vehicle telemetry. Backend Cognito RBAC remains strictly enforced.
         </Banner>
       )}
 
       <Card
-        title={isLiveUnlinked ? "Real-Location Prototype Map (Unlinked)" : "Delhi-NCR Shelter Map"}
+        title={isLiveUnlinked ? "Real-Location Prototype Map (Unlinked)" : "Delhi-NCR Patrol Dispatch Map"}
         subtitle={
           isLiveUnlinked
             ? "Real geolocation / Manual Pin active — no municipal shelter feed linked yet"
-            : authMode === "real"
-            ? "SIMULATION: Seeded DynamoDB reference fixtures; polling every 5s"
-            : "Live DynamoDB bed counts computed dynamically; polling every 5s"
+            : "SIMULATION (Client-Side Motion) over live DynamoDB shelter fixtures; 5s polling"
         }
         actions={
           <div className="rb-row" style={{ flexWrap: "wrap" }}>
-            {!isLiveUnlinked && (
+            {isLiveUnlinked ? (
+              <>
+                <Button onClick={handleUseMyLocation} disabled={geoState === "requesting"}>
+                  {geoState === "requesting"
+                    ? "Locating..."
+                    : geoState === "denied" || geoState === "timeout" || geoState === "unavailable"
+                    ? "Retry GPS"
+                    : "Use My Location"}
+                </Button>
+                <label className="rb-row" style={{ fontSize: "12px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={watchEnabled}
+                    onChange={(e) => handleToggleWatch(e.target.checked)}
+                  />
+                  <span>Active Patrol Track</span>
+                </label>
+                <Button variant="primary" onClick={enterSimulationMode}>
+                  Switch to Simulation Mode
+                </Button>
+              </>
+            ) : (
               <>
                 <select
                   aria-label="Delhi-NCR location preset"
@@ -686,48 +783,12 @@ export default function MapPage() {
                   value={selectedPreset}
                   onChange={handlePresetChange}
                 >
-                  <option value="" disabled>
-                    {originMode === "manual_pin"
-                      ? "Manual Map Pin"
-                      : originMode === "gps_live"
-                      ? "Live GPS Origin"
-                      : "Delhi-NCR Center (Fallback)"}
-                  </option>
                   {DELHI_NCR_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.label}
                     </option>
                   ))}
                 </select>
-                <Button onClick={handleUseSelectedLandmark} disabled={geoState === "requesting"}>
-                  Use Selected Landmark
-                </Button>
-              </>
-            )}
-
-            <Button onClick={handleUseMyLocation} disabled={geoState === "requesting"}>
-              {geoState === "requesting"
-                ? "Locating..."
-                : geoState === "denied" || geoState === "timeout" || geoState === "unavailable"
-                ? "Retry GPS"
-                : "Use My Location"}
-            </Button>
-
-            <label className="rb-row" style={{ fontSize: "12px", cursor: "pointer" }}>
-              <input
-                type="checkbox"
-                checked={watchEnabled}
-                onChange={(e) => handleToggleWatch(e.target.checked)}
-              />
-              <span>Active Patrol Track</span>
-            </label>
-
-            {isLiveUnlinked ? (
-              <Button variant="primary" onClick={enterSimulationMode}>
-                Switch to Simulation Mode
-              </Button>
-            ) : (
-              <>
                 <Button
                   variant="primary"
                   disabled={!nearestVerified}
@@ -743,7 +804,7 @@ export default function MapPage() {
           </div>
         }
       >
-        {(geoMessage || (originMode === "gps_live" && isStale)) && (
+        {isLiveUnlinked && (geoMessage || (originMode === "gps_live" && isStale)) && (
           <div style={{ marginBottom: "12px" }}>
             <Banner
               tone={
@@ -764,16 +825,9 @@ export default function MapPage() {
               }
               action={
                 fallbackActive || isStale ? (
-                  <div className="rb-row">
-                    <Button size="sm" onClick={handleUseMyLocation}>
-                      Retry GPS
-                    </Button>
-                    {!isLiveUnlinked && (
-                      <Button size="sm" variant="primary" onClick={handleUseSelectedLandmark}>
-                        Use Selected Landmark
-                      </Button>
-                    )}
-                  </div>
+                  <Button size="sm" onClick={handleUseMyLocation}>
+                    Retry GPS
+                  </Button>
                 ) : null
               }
             >
@@ -800,14 +854,20 @@ export default function MapPage() {
             >
               <div className="rb-row" style={{ flexWrap: "wrap" }}>
                 <StatusTag status={confidenceBadge.status} text={confidenceBadge.text} />
-                {originMode !== "unshared" && (
+                {isLiveUnlinked && originMode !== "unshared" && (
                   <Button size="sm" onClick={handleCopyCoords}>
                     {copiedCoords ? "Copied!" : "Copy Coords"}
                   </Button>
                 )}
-                <span className="rb-muted" style={{ fontSize: "12px" }}>
-                  Click map to drop/move a <strong>Manual Pin</strong>.
-                </span>
+                {isLiveUnlinked ? (
+                  <span className="rb-muted" style={{ fontSize: "12px" }}>
+                    Click map to drop/move a <strong>Manual Pin</strong>.
+                  </span>
+                ) : (
+                  <span className="rb-muted" style={{ fontSize: "12px" }}>
+                    Patrol vans &amp; dashed routes are <strong>SIMULATION (Client-Side Motion)</strong>.
+                  </span>
+                )}
               </div>
               {!isLiveUnlinked && (
                 <div className="rb-row">
@@ -876,8 +936,8 @@ export default function MapPage() {
                   <p className="rb-muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
                     Use <strong>Use My Location</strong> to center on your real GPS coordinates anywhere,
                     click the map to place a <strong>Manual Pin</strong>, or click{" "}
-                    <strong>Switch to Simulation Mode</strong> to explore seeded Delhi-NCR reference
-                    fixtures (SH-01..SH-06).
+                    <strong>Switch to Simulation Mode</strong> to explore the Delhi-NCR Patrol Simulator
+                    (SH-01..SH-06).
                   </p>
                 </div>
               </Card>
@@ -944,6 +1004,180 @@ export default function MapPage() {
           )}
         </div>
       </Card>
+
+      {fleetEnabled && (
+        <div className="rb-grid-2">
+          <Card
+            title="Simulated Fleet Drawer"
+            subtitle="SIMULATION (Client-Side Motion) — synthetic van positions, separated from real API logs"
+            actions={
+              <div className="rb-row" style={{ flexWrap: "wrap" }}>
+                <StatusTag status="HELD" text="SIMULATION" />
+                <Button size="sm" onClick={() => fleet.setIsPlaying((p) => !p)}>
+                  {fleet.isPlaying ? "Pause" : "Play"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant={fleet.speedMultiplier === 1 ? "primary" : "secondary"}
+                  onClick={() => fleet.setSpeedMultiplier(1)}
+                >
+                  1x
+                </Button>
+                <Button
+                  size="sm"
+                  variant={fleet.speedMultiplier === 4 ? "primary" : "secondary"}
+                  onClick={() => fleet.setSpeedMultiplier(4)}
+                >
+                  4x
+                </Button>
+              </div>
+            }
+          >
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div className="rb-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+                <div className="rb-row" style={{ flexWrap: "wrap" }}>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={rankedShelters.length === 0}
+                    onClick={() => fleet.dispatchNearestVan()}
+                  >
+                    Dispatch Nearest Van
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={rankedShelters.length === 0}
+                    onClick={fleet.triggerRaceScenario}
+                  >
+                    Trigger 2-Van 409 Race
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={rankedShelters.length === 0}
+                    onClick={fleet.simulateGhostExpiry}
+                  >
+                    Simulate Ghost Expiry
+                  </Button>
+                  <Button size="sm" onClick={fleet.resetFleet}>
+                    Reset Fleet
+                  </Button>
+                </div>
+
+                <label className="rb-row" style={{ fontSize: "12px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={fleet.dryRun}
+                    onChange={(e) => fleet.setDryRun(e.target.checked)}
+                  />
+                  <span>
+                    {fleet.dryRun
+                      ? "Dry-Run (Repeatable, no DB writes)"
+                      : isVolunteer
+                      ? "Live API Holds (Active Session JWT)"
+                      : "Dry-Run Only (Volunteers JWT needed for Live API)"}
+                  </span>
+                </label>
+              </div>
+
+              <div className="rb-table-wrap">
+                <table className="rb-table">
+                  <thead>
+                    <tr>
+                      <th>Van (Simulated)</th>
+                      <th>Status</th>
+                      <th>Target</th>
+                      <th>ETA</th>
+                      <th>Hold / Code</th>
+                      <th>Simulated Position (client-only)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fleet.vans.map((v) => (
+                      <tr key={v.id}>
+                        <td>
+                          <strong>{v.label}</strong>
+                        </td>
+                        <td>
+                          <StatusTag
+                            status={VAN_STATUS_TAGS[v.status] || "UNVERIFIED"}
+                            text={v.status}
+                          />
+                        </td>
+                        <td className="rb-mono">{v.targetShelterId || "--"}</td>
+                        <td className="rb-mono">{v.etaSec ? `${v.etaSec}s` : "--"}</td>
+                        <td className="rb-mono">
+                          {v.holdId ? `${v.holdId}${v.pickupCode ? ` (${v.pickupCode})` : ""}` : "--"}
+                        </td>
+                        <td className="rb-mono" style={{ fontSize: "11px" }}>
+                          {v.position[0].toFixed(4)}, {v.position[1].toFixed(4)} ({v.headingDeg}°)
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {fleet.fleetEvents.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px" }}>
+                  <strong>Simulated Position / Scenario Events (client-only):</strong>
+                  {fleet.fleetEvents.slice(0, 5).map((ev) => (
+                    <div key={ev.id} className="rb-muted rb-mono" style={{ fontSize: "11px" }}>
+                      [{ev.time}] ({ev.kind}) {ev.message}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Card>
+
+          <Card
+            title="Real API Telemetry Log"
+            subtitle="Live HTTP status & latency from API Gateway (200 / 409 / 403) — separated from client simulation"
+            actions={
+              <Button size="sm" onClick={clearTelemetryLog}>
+                Clear Log
+              </Button>
+            }
+          >
+            <div className="rb-table-wrap">
+              <table className="rb-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Method</th>
+                    <th>Endpoint</th>
+                    <th>Status</th>
+                    <th>Latency</th>
+                    <th>Context</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {telemetry.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="rb-muted">
+                        No live API calls recorded yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    telemetry.slice(0, 8).map((row) => (
+                      <tr key={row.id}>
+                        <td className="rb-mono">{row.timestamp}</td>
+                        <td className="rb-mono">{row.method}</td>
+                        <td className="rb-mono">{row.path}</td>
+                        <td className="rb-mono">
+                          <strong>{row.status}</strong>
+                        </td>
+                        <td className="rb-mono">{row.latencyMs} ms</td>
+                        <td>{row.note}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
     </>
   );
 }

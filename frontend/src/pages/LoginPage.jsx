@@ -163,8 +163,8 @@ export default function LoginPage() {
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
           <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
-            <div className="rb-row" style={{ gap: "10px" }}>
-              <WinterRescueEmblem size={36} />
+            <div className="rb-row" style={{ gap: "12px" }}>
+              <WinterRescueEmblem size={64} />
               <span className="rb-trust-pill">AWS SERVERLESS DISPATCH · WINTER HACKS 2026</span>
             </div>
             <span className="rb-region-pill">
@@ -251,8 +251,8 @@ export default function LoginPage() {
               zIndex: 2,
               borderTop: "1px solid var(--border)",
               paddingTop: "12px",
-              paddingRight: "84px",
-              minHeight: "48px",
+              paddingRight: "132px",
+              minHeight: "96px",
               fontSize: "12px",
               color: "var(--text-muted)",
             }}

@@ -400,12 +400,14 @@ export default function MapPage() {
       const isHighlighted = highlightedId === s.shelter_id;
       const icon = L.divIcon({
         className: "",
-        iconSize: [40, 40],
-        iconAnchor: [20, 20],
-        popupAnchor: [0, -18],
+        iconSize: [48, 48],
+        iconAnchor: [24, 24],
+        popupAnchor: [0, -22],
         html: `
           <div class="rb-shelter-marker ${isHighlighted ? "rb-shelter-marker--active" : ""}" style="border-color:${styleMeta.markerHex};">
-            <img src="/visuals/rb-shelter-pin.png" alt="" class="rb-shelter-pin-img" />
+            <span class="rb-shelter-pin-frame">
+              <img src="/visuals/rb-shelter-pin.png" alt="" class="rb-shelter-pin-img" />
+            </span>
             <span class="rb-shelter-count-badge" style="background:${styleMeta.markerHex};">
               ${Number(s.available_beds)}
             </span>
@@ -552,8 +554,8 @@ export default function MapPage() {
 
       const vanIcon = L.divIcon({
         className: "rb-van-leaflet-icon",
-        iconSize: [38, 38],
-        iconAnchor: [19, 19],
+        iconSize: [46, 46],
+        iconAnchor: [23, 23],
         html: `
           <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
             <div class="rb-van-pulse" style="display:${isVanSelected ? "block" : "none"};"></div>
@@ -970,7 +972,7 @@ export default function MapPage() {
                 src="/visuals/rb-van-sticker.png"
                 alt=""
                 aria-hidden="true"
-                className="rb-pixel-sticker rb-pixel-sticker--tr"
+                className="rb-pixel-sticker rb-pixel-sticker--tr rb-pixel-sticker--map"
               />
             </div>
 

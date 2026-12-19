@@ -1,23 +1,37 @@
 import React from "react";
 
-export function WinterRescueEmblem({ size = 28 }) {
+export function WinterRescueEmblem({ size = 36 }) {
   return (
-    <img
-      src="/visuals/rb-logo.png"
-      alt=""
+    <span
       aria-hidden="true"
-      width={size}
-      height={size}
       style={{
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: "50%",
-        objectFit: "cover",
-        display: "block",
-        mixBlendMode: "multiply",
+        overflow: "hidden",
+        border: "2px solid var(--offset-shadow)",
+        background: "#ffffff",
+        boxShadow: "2px 2px 0 var(--offset-shadow)",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
         flexShrink: 0,
       }}
-    />
+    >
+      <img
+        src="/visuals/rb-logo.png"
+        alt=""
+        width={size}
+        height={size}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          transform: "scale(1.22)",
+          display: "block",
+        }}
+      />
+    </span>
   );
 }
 

@@ -493,12 +493,15 @@ export default function WarRoomPage() {
         <>
           <PageGuideBar
             title="War Room Guide"
+            routeSlug="war-room"
             guideSteps={[
               {
                 caption:
                   "4-step lock flow: Patrol Van POST /holds -> API Gateway JWT -> DynamoDB TransactWriteItems -> Step Functions timer.",
                 spokenText:
                   "Welcome to the Concurrency War Room. Every bed hold travels through API Gateway with a secure session token, runs an atomic DynamoDB transaction, and starts a Step Functions countdown timer.",
+                hinglishText:
+                  "Concurrency War Room mein swagat hai. Har bed request secure session token ke saath API Gateway se hokar atomic DynamoDB lock karti hai aur Step Functions timer start karti hai.",
               },
               isSandbox
                 ? {
@@ -506,18 +509,24 @@ export default function WarRoomPage() {
                       "Click Fire Same-Millisecond Race (Van #1 vs Van #2) so one van locks 200 OK while the rival gets 409 Conflict + fallback.",
                     spokenText:
                       "Click Fire Same-Millisecond Race to dispatch Van One and Van Two for the exact same bed at the exact same instant. Only one van wins a two hundred lock, while the rival gets a four-oh-nine conflict with an automatic fallback suggestion.",
+                    hinglishText:
+                      "Fire Same-Millisecond Race par click karein—Van One aur Van Two ek hi second mein ek bed mangengi. Sirf ek jeetegi two hundred OK ke saath, aur doosri ko char-sau-nau conflict aur fallback suggestion milega.",
                   }
                 : {
                     caption:
                       "Click Test Own-Session 409 Contention to send 2 parallel POST /holds with your JWT and compare 200 vs 409.",
                     spokenText:
                       "Click Test Own-Session Contention to send two parallel hold requests with your secure session token and watch one succeed while the other returns a four-oh-nine conflict.",
+                    hinglishText:
+                      "Test Own-Session Contention par click karke apne session token se do parallel hold requests bhejiye aur two hundred versus char-sau-nau conflict live dekhiye.",
                   },
               {
                 caption:
                   "Review Live AWS Telemetry Log below for real HTTP statuses and round-trip millisecond latency.",
                 spokenText:
                   "Check the Live AWS Telemetry Log below to inspect real HTTP status codes and measured round-trip latency in milliseconds.",
+                hinglishText:
+                  "Neeche Live AWS Telemetry Log mein har real request ka HTTP status aur millisecond latency check kar sakte hain.",
               },
             ]}
           />

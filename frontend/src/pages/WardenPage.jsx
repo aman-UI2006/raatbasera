@@ -388,24 +388,31 @@ export default function WardenPage() {
       )}
       <PageGuideBar
         title="Warden Console Guide"
+        routeSlug="warden"
         guideSteps={[
           {
             caption:
               "Tap Confirm Open (2-Hr Heartbeat) to mark the selected shelter Verified so beds can be held.",
             spokenText:
               "Welcome to the Warden Operations Console. Pick a shelter and tap Confirm Open to send a fresh two-hour capacity heartbeat so outreach vans can reserve beds.",
+            hinglishText:
+              "Warden Operations Console mein swagat hai. Apna shelter select karke Confirm Open dabaiye taaki do ghante ke liye shelter Verified rahe aur vans bed book kar sakein.",
           },
           {
             caption:
               "Incoming holds and the 12-bed grid refresh every 4s and pause automatically when the tab is hidden.",
             spokenText:
               "Incoming volunteer holds and bed statuses refresh automatically every four seconds while this tab is active, and pause when hidden.",
+            hinglishText:
+              "Aane wale volunteer holds aur barah-bed grid har chaar second mein apne aap refresh hote hain jab yeh tab khula rehta hai.",
           },
           {
             caption:
               "RBAC enforced: Warden Console stays hidden for Volunteers (403 on Warden routes); enter 4-digit codes on arrival.",
             spokenText:
               "Role-based access stays strictly enforced—volunteers never see this console and receive a four-oh-three guard response on warden routes. When a van arrives, enter their four-digit pickup code to check them in and stop the timer.",
+            hinglishText:
+              "Role-based access poori tarah strict hai—volunteers ko yeh console kabhi nahi dikhta aur unhe four-oh-three guard milta hai. Van aane par chaar-digit code dalkar check-in karein aur timer band karein.",
           },
         ]}
       />

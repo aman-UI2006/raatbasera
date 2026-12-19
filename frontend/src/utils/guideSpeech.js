@@ -2,28 +2,55 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 const STEP_PAUSE_MS = 320;
+const DIALECT_STORAGE_KEY = "raatbasera_guide_dialect_v1";
 
 const AVOIDED_VOICE_TERMS = ["espeak", "festival", "mbrola", "pico", "rhvoice"];
 
-const PREFERRED_VOICE_RULES = [
-  { term: "online (natural)", score: 120 },
-  { term: "natural", score: 100 },
-  { term: "neural", score: 95 },
+const EN_IN_VOICE_RULES = [
+  { term: "neerja", score: 130 },
+  { term: "prabhat", score: 120 },
+  { term: "rishi", score: 118 },
+  { term: "veena", score: 118 },
+  { term: "lekha", score: 112 },
+  { term: "online (natural)", score: 110 },
+  { term: "natural", score: 95 },
+  { term: "neural", score: 90 },
   { term: "google", score: 85 },
-  { term: "aria", score: 80 },
-  { term: "jenny", score: 80 },
-  { term: "neerja", score: 82 },
-  { term: "prabhat", score: 78 },
-  { term: "samantha", score: 75 },
-  { term: "karen", score: 72 },
-  { term: "rishi", score: 72 },
-  { term: "veena", score: 72 },
-  { term: "ava", score: 70 },
+  { term: "aria", score: 78 },
+  { term: "jenny", score: 78 },
+  { term: "samantha", score: 74 },
+  { term: "karen", score: 70 },
+  { term: "ava", score: 68 },
   { term: "microsoft", score: 45 },
 ];
 
+const HINGLISH_VOICE_RULES = [
+  { term: "google हिन्दी", score: 145 },
+  { term: "neerja", score: 140 },
+  { term: "lekha", score: 135 },
+  { term: "swara", score: 135 },
+  { term: "madhur", score: 130 },
+  { term: "rishi", score: 125 },
+  { term: "veena", score: 125 },
+  { term: "prabhat", score: 120 },
+  { term: "online (natural)", score: 110 },
+  { term: "natural", score: 95 },
+  { term: "neural", score: 90 },
+  { term: "google", score: 85 },
+  { term: "microsoft", score: 45 },
+];
+
+function loadStoredDialect() {
+  try {
+    const saved = localStorage.getItem(DIALECT_STORAGE_KEY);
+    return saved === "hi-IN-hinglish" ? "hi-IN-hinglish" : "en-IN";
+  } catch {
+    return "en-IN";
+  }
+}
+
 /**
- * Checks whether the browser supports the Web Speech Synthesis API.
+ * Checks whether either HTML5 Audio or Web Speech Synthesis is available.
  * @returns {boolean}
  */
 export function isSpeechSupported() {
@@ -35,7 +62,7 @@ export function isSpeechSupported() {
 }
 
 /**
- * Immediately cancels any active or queued browser speech.
+ * Immediately cancels any active or queued browser speech synthesis.
  */
 export function cancelGuideSpeech() {
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -44,13 +71,17 @@ export function cancelGuideSpeech() {
 }
 
 /**
- * Ranks available SpeechSynthesisVoice instances so warm human/neural English voices
- * are chosen ahead of robotic defaults.
+ * Ranks available SpeechSynthesisVoice instances for Indian English ("en-IN")
+ * or Hinglish ("hi-IN-hinglish"), preferring natural/neural Indian voices first.
  * @param {SpeechSynthesisVoice[]} voices
+ * @param {"en-IN"|"hi-IN-hinglish"} [dialect]
  * @returns {SpeechSynthesisVoice|null}
  */
-export function selectBestHumanVoice(voices) {
+export function selectBestHumanVoice(voices, dialect = "en-IN") {
   if (!Array.isArray(voices) || voices.length === 0) return null;
+
+  const isHinglish = dialect === "hi-IN-hinglish";
+  const rules = isHinglish ? HINGLISH_VOICE_RULES : EN_IN_VOICE_RULES;
 
   let bestVoice = null;
   let bestScore = -Infinity;
@@ -59,29 +90,34 @@ export function selectBestHumanVoice(voices) {
     const name = String(voice?.name || "").toLowerCase();
     const lang = String(voice?.lang || "").toLowerCase();
 
-    if (!lang.startsWith("en")) continue;
+    const isEnglish = lang.startsWith("en");
+    const isHindi = lang.startsWith("hi");
+    if (!isEnglish && !(isHinglish && isHindi)) continue;
 
     let score = 0;
     if (AVOIDED_VOICE_TERMS.some((bad) => name.includes(bad))) {
-      score -= 150;
+      score -= 180;
     }
-    for (const rule of PREFERRED_VOICE_RULES) {
+    for (const rule of rules) {
       if (name.includes(rule.term)) {
         score += rule.score;
       }
     }
 
-    if (lang === "en-in") score += 26;
-    else if (lang === "en-us") score += 22;
-    else if (lang === "en-gb") score += 18;
-    else score += 6;
+    if (isHinglish) {
+      if (lang === "hi-in") score += 48;
+      else if (lang === "en-in") score += 42;
+      else if (lang === "en-us" || lang === "en-gb") score += 12;
+      else score += 4;
+    } else {
+      if (lang === "en-in") score += 45;
+      else if (lang === "en-us") score += 24;
+      else if (lang === "en-gb") score += 20;
+      else score += 6;
+    }
 
-    if (voice.localService === false) {
-      score += 12;
-    }
-    if (voice.default) {
-      score += 4;
-    }
+    if (voice.localService === false) score += 12;
+    if (voice.default) score += 4;
 
     if (score > bestScore) {
       bestScore = score;
@@ -92,99 +128,148 @@ export function selectBestHumanVoice(voices) {
   return bestVoice;
 }
 
-const DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const EN_DIGITS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const HI_DIGITS = ["shunya", "ek", "do", "teen", "chaar", "paanch", "chhah", "saat", "aath", "nau"];
 
 /**
- * Expands shelter IDs such as "SH-01" into natural spoken phrases ("shelter one").
+ * Expands shelter IDs such as "SH-01" into natural spoken phrases ("shelter one" / "shelter ek").
  * @param {string} shelterId
+ * @param {"en-IN"|"hi-IN-hinglish"} [dialect]
  * @returns {string}
  */
-export function speakableShelterId(shelterId) {
+export function speakableShelterId(shelterId, dialect = "en-IN") {
   const match = String(shelterId || "").match(/^SH-?0*(\d+)$/i);
   if (!match) return String(shelterId || "this shelter");
   const num = Number.parseInt(match[1], 10);
+  const words = dialect === "hi-IN-hinglish" ? HI_DIGITS : EN_DIGITS;
   if (num >= 0 && num <= 9) {
-    return `shelter ${DIGIT_WORDS[num]}`;
+    return `shelter ${words[num]}`;
   }
   return `shelter ${num}`;
 }
 
 /**
- * Normalizes technical tokens and shorthand into warm, natural spoken English.
+ * Normalizes technical shorthand into natural spoken phrases for en-IN or Hinglish.
  * @param {string} text
+ * @param {"en-IN"|"hi-IN-hinglish"} [dialect]
  * @returns {string}
  */
-export function normalizeForSpeech(text) {
+export function normalizeForSpeech(text, dialect = "en-IN") {
+  const isHinglish = dialect === "hi-IN-hinglish";
   return String(text || "")
-    .replace(/\bSH-?0*(\d+)\b/gi, (_, n) => speakableShelterId(`SH-${n}`))
-    .replace(/>\s*2h\b/gi, "more than two hours")
-    .replace(/<\s*2h\b/gi, "less than two hours")
-    .replace(/\b2-?hr\b/gi, "two-hour")
-    .replace(/\b15s\b/gi, "fifteen seconds")
-    .replace(/\b15m\b/gi, "fifteen minutes")
-    .replace(/\b4s\b/gi, "four seconds")
-    .replace(/\bPOST\s*\/holds\b/gi, "hold requests")
+    .replace(/\bSH-?0*(\d+)\b/gi, (_, n) => speakableShelterId(`SH-${n}`, dialect))
+    .replace(/>\s*2h\b/gi, isHinglish ? "do ghante se zyada" : "more than two hours")
+    .replace(/<\s*2h\b/gi, isHinglish ? "do ghante ke andar" : "less than two hours")
+    .replace(/\b2-?hr\b/gi, isHinglish ? "do ghante ka" : "two-hour")
+    .replace(/\b15s\b/gi, isHinglish ? "pandrah second" : "fifteen seconds")
+    .replace(/\b15m\b/gi, isHinglish ? "pandrah minute" : "fifteen minutes")
+    .replace(/\b4s\b/gi, isHinglish ? "chaar second" : "four seconds")
+    .replace(/\bPOST\s*\/holds\b/gi, isHinglish ? "hold request" : "hold requests")
     .replace(/\bPOST\s*\/checkin\b/gi, "warden check-in")
     .replace(/\bGET\s*\/holds\b/gi, "active holds lookup")
     .replace(/\bGET\s*\/beds\b/gi, "bed grid lookup")
-    .replace(/\bTransactWriteItems\b/gi, "atomic database transaction")
+    .replace(/\bTransactWriteItems\b/gi, isHinglish ? "atomic database lock" : "atomic database transaction")
     .replace(/\bRBAC\b/g, "role-based access")
-    .replace(/\bJWTs?\b/g, "secure session tokens")
-    .replace(/\b200\s*OK\b/gi, "two hundred success")
-    .replace(/\b409\b/g, "four-oh-nine conflict")
+    .replace(/\bJWTs?\b/g, "secure session token")
+    .replace(/\b200\s*OK\b/gi, isHinglish ? "two hundred OK" : "two hundred success")
+    .replace(/\b409\b/g, isHinglish ? "char-sau-nau conflict" : "four-oh-nine conflict")
     .replace(/\b403\b/g, "four-oh-three forbidden")
     .replace(/\bDelhi-NCR\b/g, "Delhi N C R")
-    .replace(/\s*->\s*/g, ", then ");
+    .replace(/\s*->\s*/g, isHinglish ? ", phir " : ", then ");
+}
+
+function disposeAudio(audioEl) {
+  if (!audioEl) return;
+  audioEl.onended = null;
+  audioEl.onerror = null;
+  try {
+    audioEl.pause();
+    audioEl.removeAttribute("src");
+    audioEl.load();
+  } catch {
+    // Ignore teardown errors
+  }
 }
 
 /**
- * React hook providing opt-in, voice-ranked, natural-cadence speech playback across steps.
- * Never autoplays on mount and always cancels cleanly on unmount, stop, or route change.
- * @param {Array<string|{ caption: string, spokenText?: string }>} steps
+ * React hook providing EN-IN & Hinglish opt-in guide playback.
+ * When "hi-IN-hinglish" is active and routeSlug is given, tries `/audio/hinglish/<route>-step-<n>.mp3`
+ * first and falls back smoothly to ranked Indian speechSynthesis on 404/error.
+ * @param {Array<string|{ caption: string, spokenText?: string, hinglishText?: string }>} steps
+ * @param {{ routeSlug?: string }} [options]
  */
-export function useGuideSpeech(steps = []) {
+export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
   const location = useLocation();
+  const [dialect, setDialectState] = useState(loadStoredDialect);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [activeStepIdx, setActiveStepIdx] = useState(null);
-  const speechSupported = isSpeechSupported();
 
-  const bestVoiceRef = useRef(null);
+  const ttsSupported = isSpeechSupported();
+  const htmlAudioSupported = typeof Audio === "function";
+  const speechSupported = ttsSupported || (dialect === "hi-IN-hinglish" && htmlAudioSupported && Boolean(routeSlug));
+
+  const voicesRef = useRef([]);
   const sessionRef = useRef(0);
   const pauseTimerRef = useRef(null);
+  const activeAudioRef = useRef(null);
 
-  const normalizedSteps = steps.map((item) =>
-    typeof item === "string"
-      ? { caption: item, spokenText: normalizeForSpeech(item) }
-      : {
-          caption: item.caption,
-          spokenText: item.spokenText || normalizeForSpeech(item.caption),
-        }
-  );
+  const normalizedSteps = steps.map((item) => {
+    if (typeof item === "string") {
+      return {
+        caption: item,
+        spokenEn: normalizeForSpeech(item, "en-IN"),
+        spokenHinglish: normalizeForSpeech(item, "hi-IN-hinglish"),
+      };
+    }
+    return {
+      caption: item.caption,
+      spokenEn: normalizeForSpeech(item.spokenText || item.caption, "en-IN"),
+      spokenHinglish: normalizeForSpeech(item.hinglishText || item.spokenText || item.caption, "hi-IN-hinglish"),
+    };
+  });
 
-  const stepsKey = `${location.pathname}::${normalizedSteps
-    .map((s) => `${s.caption}__${s.spokenText}`)
+  const stepsKey = `${location.pathname}::${dialect}::${normalizedSteps
+    .map((s) => `${s.caption}__${s.spokenEn}__${s.spokenHinglish}`)
     .join("||")}`;
 
-  const clearPauseTimer = useCallback(() => {
+  const clearTimersAndAudio = useCallback(() => {
     if (pauseTimerRef.current) {
       window.clearTimeout(pauseTimerRef.current);
       pauseTimerRef.current = null;
+    }
+    if (activeAudioRef.current) {
+      disposeAudio(activeAudioRef.current);
+      activeAudioRef.current = null;
     }
   }, []);
 
   const stop = useCallback(() => {
     sessionRef.current += 1;
-    clearPauseTimer();
+    clearTimersAndAudio();
     cancelGuideSpeech();
     setIsSpeaking(false);
     setActiveStepIdx(null);
-  }, [clearPauseTimer]);
+  }, [clearTimersAndAudio]);
+
+  const setDialect = useCallback(
+    (nextDialect) => {
+      if (nextDialect !== "en-IN" && nextDialect !== "hi-IN-hinglish") return;
+      stop();
+      setDialectState(nextDialect);
+      try {
+        localStorage.setItem(DIALECT_STORAGE_KEY, nextDialect);
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [stop]
+  );
 
   useEffect(() => {
-    if (!speechSupported) return undefined;
+    if (!ttsSupported) return undefined;
     const synth = window.speechSynthesis;
     const refreshVoices = () => {
-      bestVoiceRef.current = selectBestHumanVoice(synth.getVoices());
+      voicesRef.current = synth.getVoices() || [];
     };
     refreshVoices();
     if (typeof synth.addEventListener === "function") {
@@ -198,7 +283,7 @@ export function useGuideSpeech(steps = []) {
         synth.onvoiceschanged = prevHandler || null;
       }
     };
-  }, [speechSupported]);
+  }, [ttsSupported]);
 
   useEffect(() => {
     stop();
@@ -207,13 +292,10 @@ export function useGuideSpeech(steps = []) {
   useEffect(() => {
     return () => {
       sessionRef.current += 1;
-      if (pauseTimerRef.current) {
-        window.clearTimeout(pauseTimerRef.current);
-        pauseTimerRef.current = null;
-      }
+      clearTimersAndAudio();
       cancelGuideSpeech();
     };
-  }, []);
+  }, [clearTimersAndAudio]);
 
   const toggle = useCallback(
     (startIndex = 0) => {
@@ -225,31 +307,47 @@ export function useGuideSpeech(steps = []) {
 
       const sessionId = sessionRef.current + 1;
       sessionRef.current = sessionId;
-      clearPauseTimer();
+      clearTimersAndAudio();
       cancelGuideSpeech();
 
-      if (!bestVoiceRef.current) {
-        bestVoiceRef.current = selectBestHumanVoice(window.speechSynthesis.getVoices());
-      }
+      const voices = voicesRef.current.length
+        ? voicesRef.current
+        : ttsSupported
+        ? window.speechSynthesis.getVoices() || []
+        : [];
+      const chosenVoice = selectBestHumanVoice(voices, dialect);
 
       setIsSpeaking(true);
 
-      const speakStep = (idx) => {
-        if (sessionRef.current !== sessionId || idx >= normalizedSteps.length) {
-          if (sessionRef.current === sessionId) {
-            setIsSpeaking(false);
-            setActiveStepIdx(null);
-          }
+      const scheduleNextStep = (nextIdx) => {
+        if (sessionRef.current !== sessionId) return;
+        if (nextIdx >= normalizedSteps.length) {
+          setIsSpeaking(false);
+          setActiveStepIdx(null);
           return;
         }
+        clearTimersAndAudio();
+        pauseTimerRef.current = window.setTimeout(() => {
+          pauseTimerRef.current = null;
+          playStep(nextIdx);
+        }, STEP_PAUSE_MS);
+      };
 
+      const speakWithTts = (idx) => {
+        if (sessionRef.current !== sessionId) return;
+        if (!ttsSupported) {
+          setIsSpeaking(false);
+          setActiveStepIdx(null);
+          return;
+        }
         const step = normalizedSteps[idx];
-        const utterance = new window.SpeechSynthesisUtterance(step.spokenText);
-        if (bestVoiceRef.current) {
-          utterance.voice = bestVoiceRef.current;
-          utterance.lang = bestVoiceRef.current.lang || "en-US";
+        const line = dialect === "hi-IN-hinglish" ? step.spokenHinglish : step.spokenEn;
+        const utterance = new window.SpeechSynthesisUtterance(line);
+        if (chosenVoice) {
+          utterance.voice = chosenVoice;
+          utterance.lang = chosenVoice.lang || (dialect === "hi-IN-hinglish" ? "hi-IN" : "en-IN");
         } else {
-          utterance.lang = "en-US";
+          utterance.lang = dialect === "hi-IN-hinglish" ? "hi-IN" : "en-IN";
         }
         utterance.rate = 0.96;
         utterance.pitch = 1.0;
@@ -260,22 +358,10 @@ export function useGuideSpeech(steps = []) {
             setActiveStepIdx(idx);
           }
         };
-        utterance.onend = () => {
-          if (sessionRef.current !== sessionId) return;
-          if (idx + 1 >= normalizedSteps.length) {
-            setIsSpeaking(false);
-            setActiveStepIdx(null);
-            return;
-          }
-          clearPauseTimer();
-          pauseTimerRef.current = window.setTimeout(() => {
-            pauseTimerRef.current = null;
-            speakStep(idx + 1);
-          }, STEP_PAUSE_MS);
-        };
+        utterance.onend = () => scheduleNextStep(idx + 1);
         utterance.onerror = () => {
           if (sessionRef.current === sessionId) {
-            clearPauseTimer();
+            clearTimersAndAudio();
             setIsSpeaking(false);
             setActiveStepIdx(null);
           }
@@ -285,13 +371,73 @@ export function useGuideSpeech(steps = []) {
         window.speechSynthesis.speak(utterance);
       };
 
+      const playStep = (idx) => {
+        if (sessionRef.current !== sessionId || idx >= normalizedSteps.length) {
+          if (sessionRef.current === sessionId) {
+            setIsSpeaking(false);
+            setActiveStepIdx(null);
+          }
+          return;
+        }
+
+        if (dialect === "hi-IN-hinglish" && routeSlug && htmlAudioSupported) {
+          const mp3Path = `/audio/hinglish/${routeSlug}-step-${idx + 1}.mp3`;
+          const audio = new Audio(mp3Path);
+          audio.preload = "auto";
+          activeAudioRef.current = audio;
+          let settled = false;
+
+          const fallbackToTts = () => {
+            if (settled || sessionRef.current !== sessionId) return;
+            settled = true;
+            if (activeAudioRef.current === audio) {
+              disposeAudio(audio);
+              activeAudioRef.current = null;
+            }
+            speakWithTts(idx);
+          };
+
+          audio.onended = () => {
+            if (settled || sessionRef.current !== sessionId) return;
+            settled = true;
+            if (activeAudioRef.current === audio) {
+              disposeAudio(audio);
+              activeAudioRef.current = null;
+            }
+            scheduleNextStep(idx + 1);
+          };
+          audio.onerror = fallbackToTts;
+
+          setActiveStepIdx(idx);
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(fallbackToTts);
+          }
+          return;
+        }
+
+        speakWithTts(idx);
+      };
+
       const safeStart = Math.max(0, Math.min(startIndex, normalizedSteps.length - 1));
-      speakStep(safeStart);
+      playStep(safeStart);
     },
-    [clearPauseTimer, isSpeaking, normalizedSteps, speechSupported, stop]
+    [
+      clearTimersAndAudio,
+      dialect,
+      htmlAudioSupported,
+      isSpeaking,
+      normalizedSteps,
+      routeSlug,
+      speechSupported,
+      stop,
+      ttsSupported,
+    ]
   );
 
   return {
+    dialect,
+    setDialect,
     speechSupported,
     isSpeaking,
     activeStepIdx,

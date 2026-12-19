@@ -226,12 +226,16 @@ export default function MapPage() {
           "(a) Map Overview: Live Delhi-NCR shelter statuses (Verified, Unverified, Full) and simulated patrol vans.",
         spokenText:
           "Welcome to the RaatBasera dispatch map. Here you can view live Delhi N C R shelter statuses—Verified in green, Unverified in amber, or Full—alongside simulated patrol vans.",
+        hinglishText:
+          "RaatBasera dispatch map mein aapka swagat hai. Yahan Delhi N C R ke shelters ka live status—Verified green mein, Unverified amber mein, ya Full—aur moving patrol vans dikhte hain.",
       },
       {
         caption:
           "(b) Why Unverified: Shelters turn Unverified after >2h without a Warden heartbeat, blocking new holds.",
         spokenText:
           "Right now, all shelters are marked Unverified because no Warden capacity heartbeat has arrived in more than two hours. This safety check prevents vans from locking beds at stale locations.",
+        hinglishText:
+          "Abhi sabhi shelters Unverified hain kyunki do ghante se zyada ho gaye aur Warden ka heartbeat nahi aaya. Isse koi bhi van band ya stale shelter par bed lock nahi karegi.",
       },
       isWarden || authMode === "sandbox"
         ? {
@@ -239,24 +243,30 @@ export default function MapPage() {
               "(c) Next Step: Open Warden Console as a Warden (or switch to Warden sandbox) and tap Confirm Open (2-Hr Heartbeat).",
             spokenText:
               "To test atomic bed holds, open the Warden Console—or switch to the Shelter Warden sandbox account—and tap Confirm Open to send a fresh two-hour heartbeat.",
+            hinglishText:
+              "Atomic bed holds test karne ke liye Warden Console kholiye, ya Sign In par Shelter Warden sandbox chuniye, aur Confirm Open button dabaiye.",
           }
         : {
             caption:
               "(c) Next Step: A provisioned Warden must confirm shelter capacity (<2h heartbeat) in Warden Console.",
             spokenText:
               "To unlock bed holds on a live account, an authorized shelter Warden needs to confirm capacity in their Warden Console with a fresh two-hour heartbeat.",
+            hinglishText:
+              "Live account par holds chalu karne ke liye authorised shelter Warden ko apne console se do ghante ka heartbeat confirm karna hoga.",
           },
     ],
     [authMode, isWarden]
   );
 
   const {
+    dialect,
+    setDialect,
     speechSupported,
     isSpeaking: isSpeakingGuide,
     activeStepIdx: guideCaptionIdx,
     toggle: toggleGuideSpeech,
     stop: stopGuideSpeech,
-  } = useGuideSpeech(guideSteps);
+  } = useGuideSpeech(guideSteps, { routeSlug: "map" });
 
   useEffect(() => {
     if (verifiedCount > 0) {
@@ -1045,6 +1055,8 @@ export default function MapPage() {
                 <ListenGuideButton
                   isSpeaking={isSpeakingGuide}
                   speechSupported={speechSupported}
+                  dialect={dialect}
+                  onDialectChange={setDialect}
                   onToggle={() => toggleGuideSpeech(0)}
                   ariaLabel="Listen to unverified shelters map guide"
                 />

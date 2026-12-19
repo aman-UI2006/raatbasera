@@ -3,17 +3,46 @@ import { useGuideSpeech } from "../utils/guideSpeech.js";
 import Button from "./ui/Button.jsx";
 
 /**
- * Shared Listen-to-Guide control with a subtle animated pointer arrow (hidden while speaking).
- * @param {{ isSpeaking: boolean, speechSupported: boolean, onToggle: () => void, ariaLabel?: string }} props
+ * Shared dialect toggle + Listen-to-Guide control with animated pointer arrow.
+ * @param {{
+ *   isSpeaking: boolean,
+ *   speechSupported: boolean,
+ *   dialect?: "en-IN"|"hi-IN-hinglish",
+ *   onDialectChange?: (d: "en-IN"|"hi-IN-hinglish") => void,
+ *   onToggle: () => void,
+ *   ariaLabel?: string
+ * }} props
  */
 export function ListenGuideButton({
   isSpeaking,
   speechSupported,
+  dialect = "en-IN",
+  onDialectChange,
   onToggle,
   ariaLabel = "Listen to audio guide",
 }) {
   return (
     <span className="rb-guide-listen-wrap">
+      {typeof onDialectChange === "function" && (
+        <span className="rb-dialect-toggle" role="group" aria-label="Guide voice accent">
+          <button
+            type="button"
+            className={`rb-dialect-btn ${dialect === "en-IN" ? "active" : ""}`.trim()}
+            aria-pressed={dialect === "en-IN"}
+            onClick={() => onDialectChange("en-IN")}
+          >
+            EN-IN
+          </button>
+          <button
+            type="button"
+            className={`rb-dialect-btn ${dialect === "hi-IN-hinglish" ? "active" : ""}`.trim()}
+            aria-pressed={dialect === "hi-IN-hinglish"}
+            onClick={() => onDialectChange("hi-IN-hinglish")}
+          >
+            Hinglish
+          </button>
+        </span>
+      )}
       {!isSpeaking && speechSupported && (
         <svg
           className="rb-guide-pointer-arrow"
@@ -51,20 +80,28 @@ export function ListenGuideButton({
 }
 
 /**
- * Compact, dismissible route-guide strip with visible captions and opt-in natural speech.
- * @param {{ title: string, guideSteps: Array<string|{caption:string, spokenText?:string}>, action?: React.ReactNode }} props
+ * Compact, dismissible route-guide strip with visible captions and EN-IN / Hinglish opt-in voice.
+ * @param {{
+ *   title: string,
+ *   routeSlug?: string,
+ *   guideSteps: Array<string|{caption:string, spokenText?:string, hinglishText?:string}>,
+ *   action?: React.ReactNode
+ * }} props
  */
-export default function PageGuideBar({ title, guideSteps = [], action = null }) {
+export default function PageGuideBar({ title, routeSlug = "", guideSteps = [], action = null }) {
   const [dismissed, setDismissed] = useState(false);
   const [manualIdx, setManualIdx] = useState(0);
-  const { speechSupported, isSpeaking, activeStepIdx, toggle, stop } = useGuideSpeech(guideSteps);
+  const { dialect, setDialect, speechSupported, isSpeaking, activeStepIdx, toggle, stop } =
+    useGuideSpeech(guideSteps, { routeSlug });
 
   if (dismissed || guideSteps.length === 0) {
     return null;
   }
 
   const displayIdx =
-    activeStepIdx !== null ? Math.min(activeStepIdx, guideSteps.length - 1) : Math.min(manualIdx, guideSteps.length - 1);
+    activeStepIdx !== null
+      ? Math.min(activeStepIdx, guideSteps.length - 1)
+      : Math.min(manualIdx, guideSteps.length - 1);
   const currentStep = guideSteps[displayIdx];
   const currentCaption = typeof currentStep === "string" ? currentStep : currentStep?.caption || "";
 
@@ -99,6 +136,8 @@ export default function PageGuideBar({ title, guideSteps = [], action = null }) 
         <ListenGuideButton
           isSpeaking={isSpeaking}
           speechSupported={speechSupported}
+          dialect={dialect}
+          onDialectChange={setDialect}
           onToggle={() => toggle(0)}
           ariaLabel={`Listen to ${title}`}
         />

@@ -217,18 +217,25 @@ export default function ShelterDetailPage() {
 
       <PageGuideBar
         title={`Shelter ${id} Guide`}
+        routeSlug="shelter-detail"
         guideSteps={[
           {
             caption: "Select up to 3 open beds (max 3) across Senior, Family, and General zones below.",
             spokenText: `Here is the twelve-bed seat map for ${speakableShelterId(
               id
             )}. You can tap up to three available beds across the Senior, Family, and General zones.`,
+            hinglishText: `Yeh ${speakableShelterId(
+              id,
+              "hi-IN-hinglish"
+            )} ka barah-bed seat map hai. Aap Senior, Family aur General zones mein se ek saath teen available beds select kar sakte hain.`,
           },
           {
             caption:
               "Stale Warden heartbeats (>2h) turn a shelter Unverified and disable Hold Selected Beds.",
             spokenText:
               "Notice the heartbeat freshness indicator. When a shelter has not been confirmed within two hours, it becomes Unverified and Hold Selected Beds stays disabled.",
+            hinglishText:
+              "Heartbeat freshness zaroor dekhiye. Agar do ghante ke andar Warden confirmation nahi aaya toh shelter Unverified ho jata hai aur Hold Selected Beds band rehta hai.",
           },
           isWarden
             ? {
@@ -236,6 +243,8 @@ export default function ShelterDetailPage() {
                   "Open Warden Console to send a heartbeat (<2h) so volunteers can place holds.",
                 spokenText:
                   "Since you are signed in as a Warden, open the Warden Console and tap Confirm Open whenever you are ready to accept volunteer holds.",
+                hinglishText:
+                  "Aap Warden account se signed in hain. Jab volunteer holds ke liye taiyaar hon, Warden Console mein jaakar Confirm Open dabaiye.",
               }
             : isUnverified
             ? {
@@ -243,11 +252,15 @@ export default function ShelterDetailPage() {
                   "Verify this shelter in Warden Console with a Wardens account before placing holds.",
                 spokenText:
                   "This shelter is waiting for a Warden heartbeat. Once a Warden confirms it is open, volunteers can lock beds here right away.",
+                hinglishText:
+                  "Yeh shelter abhi Warden heartbeat ka intezaar kar raha hai. Jaise hi Warden confirm karenge, volunteers turant bed hold kar payenge.",
               }
             : {
                 caption: "Click Hold Selected Beds to lock atomically via TransactWriteItems.",
                 spokenText:
                   "Once your beds are selected, click Hold Selected Beds below to lock them atomically and receive your four-digit pickup code.",
+                hinglishText:
+                  "Beds select karne ke baad neeche Hold Selected Beds par click karein—aapko turant atomic lock aur chaar-digit pickup code mil jayega.",
               },
         ]}
         action={

@@ -973,6 +973,31 @@ a:hover {
   gap: 16px;
 }
 
+.rb-hero-lower-rule {
+  position: relative;
+  z-index: 2;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  padding-right: 132px;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rb-preview-triggers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rb-sandbox-spotlight--pulse {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .rb-hero-split {
   position: relative;
   z-index: 2;

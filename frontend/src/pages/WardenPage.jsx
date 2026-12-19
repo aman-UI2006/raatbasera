@@ -420,7 +420,7 @@ export default function WardenPage() {
         {activeShelter && (
           <div className="rb-row rb-tabular" style={{ marginBottom: "10px" }}>
             <StatusTag status={activeShelter.display_status} />
-            <span className="rb-muted" style={{ fontSize: "12px" }}>
+            <span className="rb-muted rb-mono" style={{ fontSize: "12px" }}>
               Last heartbeat: <strong>{formatHeartbeatAge(activeShelter.last_verified_at)}</strong> | Open
               beds:{" "}
               <strong>

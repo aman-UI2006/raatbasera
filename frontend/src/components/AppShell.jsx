@@ -90,9 +90,9 @@ export default function AppShell({ children }) {
               )}
               <div className="rb-user-meta">
                 <div>
-                  <strong>{user.email}</strong>
+                  <strong className="rb-display">{user.email}</strong>
                 </div>
-                <div>Role: {user.groups.join(", ") || "Authenticated"}</div>
+                <div className="rb-mono rb-tabular">Role: {user.groups.join(", ") || "Authenticated"}</div>
               </div>
               <Button size="sm" onClick={handleSignOut}>
                 Sign Out

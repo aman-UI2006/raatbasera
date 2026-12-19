@@ -158,30 +158,27 @@ export default function LoginPage() {
         <aside className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1">
           <div className="rb-snow-field" aria-hidden="true" />
           <div style={{ position: "relative", zIndex: 2 }}>
-            <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "18px" }}>
+            <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "14px" }}>
               <div className="rb-row">
-                <WinterRescueEmblem size={34} />
-                <div>
-                  <h1 style={{ margin: 0, fontSize: "22px", letterSpacing: "-0.02em" }}>
-                    RaatBasera v1
-                  </h1>
-                  <div className="rb-muted" style={{ fontSize: "12px" }}>
-                    Winter Shelter Dispatch &amp; Bed Verification
-                  </div>
-                </div>
+                <WinterRescueEmblem size={32} />
+                <span className="rb-eyebrow">Winter Shelter Dispatch</span>
               </div>
               <span className="rb-brand-code">ap-southeast-2</span>
             </div>
 
-            <p style={{ margin: "0 0 16px", fontSize: "15px", lineHeight: 1.55, color: "var(--ink-secondary)" }}>
-              Real-time night shelter bed coordination so outreach vans never arrive to locked doors or stale counts.
-            </p>
-
-            <div className="rb-trust-pills">
+            <div className="rb-trust-pills" style={{ marginBottom: "16px" }}>
               <span className="rb-trust-pill">Atomic DynamoDB Locks</span>
               <span className="rb-trust-pill">2-Hr Warden Heartbeat</span>
-              <span className="rb-trust-pill rb-lantern-pill">15m Auto-Release Timer</span>
+              <span className="rb-trust-pill rb-lantern-pill">15m Auto-Release</span>
             </div>
+
+            <h1 className="rb-hero-title" style={{ marginBottom: "14px" }}>
+              Every Bed <span className="rb-highlight-box">VERIFIED.</span> Every Night.
+            </h1>
+
+            <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.55, color: "var(--ink-secondary)" }}>
+              Real-time night shelter bed coordination so outreach vans never arrive to locked doors or stale counts.
+            </p>
           </div>
 
           <div

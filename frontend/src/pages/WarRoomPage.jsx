@@ -100,25 +100,21 @@ function VanOutcomePanel({
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           <div className="rb-row" style={{ justifyContent: "space-between" }}>
             <div>
-              <div className="rb-muted" style={{ fontSize: "11px" }}>
-                HOLD ID
-              </div>
-              <div className="rb-mono">
+              <div className="rb-eyebrow">Hold ID</div>
+              <div className="rb-mono rb-tabular">
                 <strong>{outcome.data.hold_id}</strong>
               </div>
             </div>
             <div>
-              <div className="rb-muted" style={{ fontSize: "11px" }}>
-                PICKUP CODE
+              <div className="rb-eyebrow" style={{ marginBottom: "2px" }}>
+                Pickup Code
               </div>
               <div className="rb-code-box" style={{ fontSize: "20px", padding: "4px 10px" }}>
                 {outcome.data.pickup_code}
               </div>
             </div>
             <div>
-              <div className="rb-muted" style={{ fontSize: "11px" }}>
-                SERVER COUNTDOWN
-              </div>
+              <div className="rb-eyebrow">Server Countdown</div>
               <div className="rb-mono rb-tabular" style={{ fontSize: "16px", fontWeight: 700 }}>
                 {checkedInInfo
                   ? "CHECKED_IN"

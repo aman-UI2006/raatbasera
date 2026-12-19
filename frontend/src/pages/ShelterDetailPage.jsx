@@ -339,8 +339,8 @@ export default function ShelterDetailPage() {
             >
               <div className="rb-row" style={{ marginTop: "6px" }}>
                 <div>
-                  <div className="rb-muted" style={{ fontSize: "11px" }}>
-                    4-DIGIT PICKUP CODE
+                  <div className="rb-eyebrow" style={{ marginBottom: "4px" }}>
+                    4-Digit Pickup Code
                   </div>
                   <div className="rb-code-box">{activeHold.pickup_code}</div>
                 </div>

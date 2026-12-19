@@ -401,11 +401,17 @@ export default function MapPage() {
       const isHighlighted = highlightedId === s.shelter_id;
       const icon = L.divIcon({
         className: "",
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-        html: `<div class="rb-marker-pin" style="background:${styleMeta.markerHex};${
-          isHighlighted ? "outline:2px solid #1d4ed8;outline-offset:2px;" : ""
-        }">${Number(s.available_beds)}</div>`,
+        iconSize: [40, 40],
+        iconAnchor: [20, 20],
+        popupAnchor: [0, -18],
+        html: `
+          <div class="rb-shelter-marker ${isHighlighted ? "rb-shelter-marker--active" : ""}" style="border-color:${styleMeta.markerHex};">
+            <img src="/visuals/rb-shelter-pin.png" alt="" class="rb-shelter-pin-img" />
+            <span class="rb-shelter-count-badge" style="background:${styleMeta.markerHex};">
+              ${Number(s.available_beds)}
+            </span>
+          </div>
+        `,
       });
 
       const popupHtml = `
@@ -453,23 +459,13 @@ export default function MapPage() {
         const color = isVanSelected ? "#1d4ed8" : "#374151";
         const vanIcon = L.divIcon({
           className: "",
-          iconSize: [34, 34],
-          iconAnchor: [17, 17],
+          iconSize: [42, 42],
+          iconAnchor: [21, 21],
           html: `
             <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
               ${isVanSelected ? '<div class="rb-van-pulse"></div>' : ""}
-              <div style="
-                position:relative;z-index:1;
-                width:30px;height:30px;border-radius:50%;
-                background:#ffffff;border:2px solid ${color};
-                display:flex;align-items:center;justify-content:center;
-                cursor:pointer;
-              ">
-                <div style="transform:rotate(${Number(van.headingDeg || 0)}deg);line-height:1;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="${color}" aria-hidden="true">
-                    <path d="M12 2L19 21L12 17L5 21L12 2Z" />
-                  </svg>
-                </div>
+              <div class="rb-van-marker" style="border-color:${color};">
+                <img src="/visuals/rb-van-pin.png" alt="" class="rb-van-pin-img" />
               </div>
             </div>
           `,
@@ -1080,19 +1076,19 @@ export default function MapPage() {
                     >
                       <div className="rb-row" style={{ justifyContent: "space-between" }}>
                         <div>
-                          <strong className="rb-mono">{s.shelter_id}</strong>{" "}
-                          <strong>{s.name}</strong>
+                          <span className="rb-eyebrow" style={{ marginRight: "6px" }}>
+                            {s.shelter_id}
+                          </span>
+                          <strong className="rb-shelter-title">{s.name}</strong>
                         </div>
                         <StatusTag status={s.display_status} />
                       </div>
 
                       <div className="rb-row rb-tabular" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                        <span>
+                        <span className="rb-mono">
                           Open: <strong>{s.available_beds}</strong>/{s.total_beds} ·{" "}
-                          <span className="rb-mono">
-                            S:{s.available_by_zone?.Senior ?? 0} F:{s.available_by_zone?.Family ?? 0} G:
-                            {s.available_by_zone?.General ?? 0}
-                          </span>
+                          S:{s.available_by_zone?.Senior ?? 0} F:{s.available_by_zone?.Family ?? 0} G:
+                          {s.available_by_zone?.General ?? 0}
                         </span>
                         <span className="rb-mono">
                           <strong>{s.displayDistanceKm} km</strong> ({s.bearing.cardinal} {s.bearing.degrees}°)
@@ -1100,7 +1096,7 @@ export default function MapPage() {
                       </div>
 
                       <div className="rb-row rb-tabular" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                        <span className="rb-muted" title={s.etaBand.label}>
+                        <span className="rb-muted rb-mono" title={s.etaBand.label}>
                           ETA: <strong>~{s.etaBand.minMinutes}–{s.etaBand.maxMinutes} min</strong> · Heartbeat:{" "}
                           {formatHeartbeatAge(s.last_verified_at)}
                         </span>

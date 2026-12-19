@@ -60,31 +60,45 @@ export default function LoginPage() {
   const [health, setHealth] = useState({ state: "loading", detail: "Checking /health..." });
   const [activePillarKey, setActivePillarKey] = useState("race");
   const [sandboxFocusPulse, setSandboxFocusPulse] = useState(false);
+  const [authFocusPulse, setAuthFocusPulse] = useState(false);
   const sandboxRef = useRef(null);
   const authPanelRef = useRef(null);
+  const pulseTimerRef = useRef(null);
 
   const activePillar =
     DISPATCH_PILLARS.find((p) => p.key === activePillarKey) || DISPATCH_PILLARS[0];
 
+  const triggerPulse = (setter) => {
+    if (pulseTimerRef.current) {
+      window.clearTimeout(pulseTimerRef.current);
+    }
+    setSandboxFocusPulse(false);
+    setAuthFocusPulse(false);
+    setter(true);
+    pulseTimerRef.current = window.setTimeout(() => {
+      setter(false);
+      pulseTimerRef.current = null;
+    }, 950);
+  };
+
   const handlePreviewRaceFlow = () => {
     setActivePillarKey("race");
     sandboxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    setSandboxFocusPulse(true);
-    setTimeout(() => setSandboxFocusPulse(false), 900);
+    triggerPulse(setSandboxFocusPulse);
   };
 
   const handleInspectRbac = () => {
     setActivePillarKey("freshness");
     authPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    triggerPulse(setAuthFocusPulse);
     const emailInput = document.getElementById("login-email");
-    emailInput?.focus();
+    emailInput?.focus({ preventScroll: true });
   };
 
   useEffect(() => {
-    let active = true;
-    getHealth()
+    const controller = new AbortController();
+    getHealth({ signal: controller.signal })
       .then((res) => {
-        if (!active) return;
         const serviceName = String(res.service || "raatbasera").replace(/-v\d+$/i, "");
         setHealth({
           state: "ok",
@@ -92,11 +106,14 @@ export default function LoginPage() {
         });
       })
       .catch((err) => {
-        if (!active) return;
+        if (err?.name === "AbortError") return;
         setHealth({ state: "error", detail: err.message || "API unreachable" });
       });
     return () => {
-      active = false;
+      controller.abort();
+      if (pulseTimerRef.current) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
     };
   }, []);
 
@@ -343,6 +360,8 @@ export default function LoginPage() {
           <img
             src="/visuals/rb-lantern.png"
             alt=""
+            width={92}
+            height={92}
             aria-hidden="true"
             className="rb-pixel-sticker rb-pixel-sticker--br"
           />
@@ -350,7 +369,7 @@ export default function LoginPage() {
 
         <div ref={authPanelRef} className="rb-enter rb-enter--2">
           <Card
-            className="rb-auth-dock"
+            className={`rb-auth-dock ${authFocusPulse ? "rb-auth-dock--pulse" : ""}`.trim()}
             title={
               mode === "signin"
                 ? "Amazon Cognito Sign In"

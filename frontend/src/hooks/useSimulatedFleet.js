@@ -5,8 +5,9 @@ import {
   haversineKm,
 } from "../config/mapConfig.js";
 
-const TICK_MS = 180;
+const COMMIT_STEP_MS = 160;
 const WAYPOINT_REACH_KM = 0.06;
+const DEMO_PACE_MULTIPLIER = 18;
 
 function buildAmbientVans() {
   return SIMULATED_VANS_INITIAL.map((v, idx) => ({
@@ -21,6 +22,42 @@ function buildAmbientVans() {
   }));
 }
 
+function advanceVan(van, elapsedMs) {
+  const waypoints = van.patrolWaypoints;
+  const targetPt = waypoints[van.waypointIndex % waypoints.length];
+  const [curLat, curLng] = van.position;
+  const distKm = haversineKm(curLat, curLng, targetPt[0], targetPt[1]);
+  const bearing = computeBearing(curLat, curLng, targetPt[0], targetPt[1]);
+  const stepKm = (van.speedKmh / 3600) * (elapsedMs / 1000) * DEMO_PACE_MULTIPLIER;
+
+  if (distKm <= Math.max(WAYPOINT_REACH_KM, stepKm)) {
+    const nextIndex = (van.waypointIndex + 1) % waypoints.length;
+    const nextTarget = waypoints[nextIndex];
+    const nextBearing = computeBearing(targetPt[0], targetPt[1], nextTarget[0], nextTarget[1]);
+    return {
+      ...van,
+      position: [...targetPt],
+      waypointIndex: nextIndex,
+      headingDeg: nextBearing.degrees,
+    };
+  }
+
+  const fraction = stepKm / distKm;
+  return {
+    ...van,
+    position: [
+      Number((curLat + (targetPt[0] - curLat) * fraction).toFixed(5)),
+      Number((curLng + (targetPt[1] - curLng) * fraction).toFixed(5)),
+    ],
+    headingDeg: bearing.degrees,
+  };
+}
+
+/**
+ * Simulates ambient client-side patrol vans using visibility-aware requestAnimationFrame
+ * so off-screen tabs consume zero CPU while active map vans glide smoothly.
+ * @param {{ enabled?: boolean }} [options]
+ */
 export function useSimulatedFleet({ enabled = false } = {}) {
   const [vans, setVans] = useState(() => buildAmbientVans());
   const [selectedVanId, setSelectedVanId] = useState(null);
@@ -43,47 +80,48 @@ export function useSimulatedFleet({ enabled = false } = {}) {
       setSelectedVanId(null);
       return undefined;
     }
-    if (reducedMotion) {
+    if (reducedMotion || typeof window === "undefined") {
       return undefined;
     }
 
-    const timer = setInterval(() => {
-      setVans((prev) =>
-        prev.map((van) => {
-          const waypoints = van.patrolWaypoints;
-          const targetPt = waypoints[van.waypointIndex % waypoints.length];
-          const [curLat, curLng] = van.position;
-          const distKm = haversineKm(curLat, curLng, targetPt[0], targetPt[1]);
-          const bearing = computeBearing(curLat, curLng, targetPt[0], targetPt[1]);
-          // Continuous visible patrol glide (~0.12 km/s demo pace) across outer loops
-          const stepKm = (van.speedKmh / 3600) * (TICK_MS / 1000) * 18;
+    let rafId = null;
+    let lastCommitTs = performance.now();
 
-          if (distKm <= Math.max(WAYPOINT_REACH_KM, stepKm)) {
-            const nextIndex = (van.waypointIndex + 1) % waypoints.length;
-            const nextTarget = waypoints[nextIndex];
-            const nextBearing = computeBearing(targetPt[0], targetPt[1], nextTarget[0], nextTarget[1]);
-            return {
-              ...van,
-              position: [...targetPt],
-              waypointIndex: nextIndex,
-              headingDeg: nextBearing.degrees,
-            };
-          }
+    const tick = (now) => {
+      if (document.visibilityState === "visible") {
+        const delta = now - lastCommitTs;
+        if (delta >= COMMIT_STEP_MS) {
+          lastCommitTs = now;
+          const clampedDelta = Math.min(delta, 500);
+          setVans((prev) => prev.map((van) => advanceVan(van, clampedDelta)));
+        }
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        rafId = null;
+      }
+    };
 
-          const fraction = stepKm / distKm;
-          const nextLat = Number((curLat + (targetPt[0] - curLat) * fraction).toFixed(5));
-          const nextLng = Number((curLng + (targetPt[1] - curLng) * fraction).toFixed(5));
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && rafId === null) {
+        lastCommitTs = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      } else if (document.visibilityState !== "visible" && rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
 
-          return {
-            ...van,
-            position: [nextLat, nextLng],
-            headingDeg: bearing.degrees,
-          };
-        })
-      );
-    }, TICK_MS);
+    if (document.visibilityState === "visible") {
+      rafId = window.requestAnimationFrame(tick);
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
-    return () => clearInterval(timer);
+    return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [enabled, reducedMotion]);
 
   const selectVan = useCallback((vanId) => {

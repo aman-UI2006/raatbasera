@@ -251,9 +251,15 @@ export default function WarRoomPage() {
   const [privacyInfo, setPrivacyInfo] = useState({ vanKey: null, bed: null });
 
   const [telemetry, setTelemetry] = useState(() => getTelemetryLog());
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    return subscribeTelemetry((entries) => setTelemetry(entries));
+    mountedRef.current = true;
+    const unsubscribe = subscribeTelemetry((entries) => setTelemetry(entries));
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+    };
   }, []);
 
   const initializeVans = useCallback(async () => {
@@ -295,13 +301,13 @@ export default function WarRoomPage() {
       return undefined;
     }
     if (!idToken || isLiveUnlinked) return undefined;
-    let active = true;
+    const controller = new AbortController();
     setVans(null);
     setInitBusy(false);
     setInitErr("");
-    getShelters({ token: idToken, note: "War Room load shelters" })
+    getShelters({ token: idToken, note: "War Room load shelters", signal: controller.signal })
       .then((listRes) => {
-        if (!active) return;
+        if (controller.signal.aborted) return;
         const verified = (listRes.shelters || []).filter((s) => s.verified_status === "VERIFIED");
         setShelters(verified);
         if (verified.length > 0 && !verified.some((s) => s.shelter_id === "SH-01")) {
@@ -309,20 +315,23 @@ export default function WarRoomPage() {
         }
       })
       .catch((err) => {
-        if (active) setInitErr(err.message || "Failed to load shelters");
+        if (!controller.signal.aborted && err?.name !== "AbortError") {
+          setInitErr(err.message || "Failed to load shelters");
+        }
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [idToken, initializeVans, isLiveUnlinked, isSandbox]);
 
   const activePollToken = isSandbox ? vans?.warden?.idToken || vans?.van1?.idToken : idToken;
 
   const fetchSelectedBeds = useCallback(
-    () =>
+    ({ signal } = {}) =>
       getShelterBeds(selectedShelterId, {
         token: activePollToken,
         note: `War Room poll ${selectedShelterId}`,
+        signal,
       }),
     [activePollToken, selectedShelterId]
   );
@@ -399,6 +408,7 @@ export default function WarRoomPage() {
       runSingleHold("van1", selectedBed),
       runSingleHold("van2", selectedBed),
     ]);
+    if (!mountedRef.current) return;
 
     setVan1Outcome(res1);
     setVan2Outcome(res2);
@@ -411,6 +421,7 @@ export default function WarRoomPage() {
             token: vans[loserKey].idToken,
             note: `${loserKey === "van1" ? "Van #1" : "Van #2"} privacy check`,
           });
+          if (!mountedRef.current) return;
           const targetBedState = loserGrid.beds.find((b) => b.label === selectedBed) || null;
           setPrivacyInfo({ vanKey: loserKey, bed: targetBedState });
         } catch {
@@ -420,11 +431,14 @@ export default function WarRoomPage() {
     }
 
     await refreshBeds();
-    setRacing(false);
+    if (mountedRef.current) {
+      setRacing(false);
+    }
   };
 
   const handleFallbackClaim = async (vanKey, fallbackBed) => {
     const res = await runSingleHold(vanKey, fallbackBed);
+    if (!mountedRef.current) return;
     if (vanKey === "van1") setVan1Outcome(res);
     else setVan2Outcome(res);
     await refreshBeds();
@@ -631,7 +645,7 @@ export default function WarRoomPage() {
             </div>
           )}
           {activeShelter && (
-            <span className="rb-muted">
+            <span className="rb-muted rb-tabular">
               {activeShelter.shelter_id}:{" "}
               <strong>
                 {activeShelter.available_beds}/{activeShelter.total_beds} open

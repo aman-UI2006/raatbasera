@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCachedGet } from "../api/client.js";
 
-export function usePolling(fetcher, { intervalMs = 5000, enabled = true } = {}) {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(Boolean(enabled));
+/**
+ * Visibility-aware polling hook with AbortController cancellation and optional SWR cache seeding.
+ * @param {(opts: { signal: AbortSignal }) => Promise<any>} fetcher
+ * @param {{ intervalMs?: number, enabled?: boolean, cacheKey?: string }} [options]
+ */
+export function usePolling(fetcher, { intervalMs = 5000, enabled = true, cacheKey = "" } = {}) {
+  const initialCached = enabled && cacheKey ? getCachedGet(cacheKey) : null;
+  const [data, setData] = useState(initialCached);
+  const [loading, setLoading] = useState(Boolean(enabled && !initialCached));
   const [error, setError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
+
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const controllerRef = useRef(null);
 
   const abortInFlight = useCallback(() => {
@@ -47,7 +57,14 @@ export function usePolling(fetcher, { intervalMs = 5000, enabled = true } = {}) 
       return undefined;
     }
 
-    setLoading(true);
+    const cached = cacheKey ? getCachedGet(cacheKey) : null;
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else if (!dataRef.current) {
+      setLoading(true);
+    }
+
     runFetch();
 
     const timer = setInterval(() => {
@@ -59,6 +76,8 @@ export function usePolling(fetcher, { intervalMs = 5000, enabled = true } = {}) 
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         runFetch();
+      } else {
+        abortInFlight();
       }
     };
 
@@ -68,7 +87,7 @@ export function usePolling(fetcher, { intervalMs = 5000, enabled = true } = {}) 
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [abortInFlight, enabled, intervalMs, runFetch]);
+  }, [abortInFlight, cacheKey, enabled, intervalMs, runFetch]);
 
   return { data, loading, error, lastUpdated, refreshNow: runFetch };
 }

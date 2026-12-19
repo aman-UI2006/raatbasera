@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { Suspense, lazy, useEffect, useRef } from "react";
 import {
   BrowserRouter,
   Link,
@@ -9,6 +9,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import AppShell from "./components/AppShell.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import SnowfallLayer from "./components/SnowfallLayer.jsx";
 import Banner from "./components/ui/Banner.jsx";
 import Card from "./components/ui/Card.jsx";
@@ -18,11 +19,23 @@ import {
   getLastValidRoute,
   useRouteMemory,
 } from "./hooks/useRouteMemory.js";
-import LoginPage from "./pages/LoginPage.jsx";
-import MapPage from "./pages/MapPage.jsx";
-import ShelterDetailPage from "./pages/ShelterDetailPage.jsx";
-import WarRoomPage from "./pages/WarRoomPage.jsx";
-import WardenPage from "./pages/WardenPage.jsx";
+
+const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
+const MapPage = lazy(() => import("./pages/MapPage.jsx"));
+const ShelterDetailPage = lazy(() => import("./pages/ShelterDetailPage.jsx"));
+const WarRoomPage = lazy(() => import("./pages/WarRoomPage.jsx"));
+const WardenPage = lazy(() => import("./pages/WardenPage.jsx"));
+
+function RouteSkeleton({ isShell = true }) {
+  const skeleton = (
+    <div className="rb-card rb-route-skeleton" role="status" aria-label="Loading view">
+      <div className="rb-skeleton-line rb-skeleton-line--title" />
+      <div className="rb-skeleton-line rb-skeleton-line--sub" />
+      <div className="rb-skeleton-block" />
+    </div>
+  );
+  return isShell ? skeleton : <div className="rb-login-wrap">{skeleton}</div>;
+}
 
 function RouteTracker() {
   const { isAuthenticated, authMode, landingRoute } = useAuth();
@@ -148,48 +161,65 @@ function RouteRecoveryPage() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <SnowfallLayer />
-        <RouteTracker />
-        <Routes>
-          <Route path="/" element={<RootRedirect />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            path="/map"
-            element={
-              <ProtectedRoute>
-                <MapPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/shelters/:id"
-            element={
-              <ProtectedRoute>
-                <ShelterDetailPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/war-room"
-            element={
-              <ProtectedRoute>
-                <WarRoomPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/warden"
-            element={
-              <ProtectedRoute>
-                <WardenPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="*" element={<RouteRecoveryPage />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <SnowfallLayer />
+          <RouteTracker />
+          <Routes>
+            <Route path="/" element={<RootRedirect />} />
+            <Route
+              path="/login"
+              element={
+                <Suspense fallback={<RouteSkeleton isShell={false} />}>
+                  <LoginPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/map"
+              element={
+                <ProtectedRoute>
+                  <Suspense fallback={<RouteSkeleton />}>
+                    <MapPage />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/shelters/:id"
+              element={
+                <ProtectedRoute>
+                  <Suspense fallback={<RouteSkeleton />}>
+                    <ShelterDetailPage />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/war-room"
+              element={
+                <ProtectedRoute>
+                  <Suspense fallback={<RouteSkeleton />}>
+                    <WarRoomPage />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/warden"
+              element={
+                <ProtectedRoute>
+                  <Suspense fallback={<RouteSkeleton />}>
+                    <WardenPage />
+                  </Suspense>
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<RouteRecoveryPage />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

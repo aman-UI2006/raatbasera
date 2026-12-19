@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { createHold, getShelterBeds, subscribeSyncEvents } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
@@ -33,6 +33,15 @@ export default function ShelterDetailPage() {
   const [conflict, setConflict] = useState(null);
   const [actionError, setActionError] = useState("");
   const [copiedHandoff, setCopiedHandoff] = useState(false);
+  const copiedTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setSelectedBeds([]);
@@ -41,14 +50,17 @@ export default function ShelterDetailPage() {
     setActionError("");
   }, [id]);
 
+  const bedsCacheKey = id && !isLiveUnlinked ? `/shelters/${encodeURIComponent(id)}/beds` : "";
+
   const fetchBeds = useCallback(
-    () => getShelterBeds(id, { note: `Poll ${id} grid` }),
+    ({ signal } = {}) => getShelterBeds(id, { note: `Poll ${id} grid`, signal }),
     [id]
   );
 
   const { data, loading, error, refreshNow } = usePolling(fetchBeds, {
     intervalMs: 4000,
     enabled: Boolean(id) && !isLiveUnlinked,
+    cacheKey: bedsCacheKey,
   });
 
   useEffect(() => {
@@ -98,7 +110,13 @@ export default function ShelterDetailPage() {
     try {
       await navigator.clipboard.writeText(summary);
       setCopiedHandoff(true);
-      setTimeout(() => setCopiedHandoff(false), 2000);
+      if (copiedTimerRef.current) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedHandoff(false);
+        copiedTimerRef.current = null;
+      }, 2000);
     } catch {
       setActionError("Clipboard copy unavailable — share the Hold ID and 4-digit pickup code manually.");
     }
@@ -405,7 +423,14 @@ export default function ShelterDetailPage() {
         </div>
 
         {loading && beds.length === 0 ? (
-          <p className="rb-muted">Loading 12-bed grid...</p>
+          <div className="rb-seatmap-bay" role="status" aria-label="Loading 12-bed grid">
+            {ZONES.map((zone) => (
+              <div key={zone.key} className="rb-zone-block">
+                <div className="rb-skeleton-line rb-skeleton-line--title" />
+                <div className="rb-skeleton-block" style={{ minHeight: "88px" }} />
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="rb-seatmap-bay">
             {ZONES.map((zone, idx) => {

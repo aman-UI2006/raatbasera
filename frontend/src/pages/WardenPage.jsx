@@ -175,17 +175,24 @@ export default function WardenPage() {
   const [hbNotice, setHbNotice] = useState("");
   const [checkInSuccess, setCheckInSuccess] = useState(null);
   const [newHoldAlert, setNewHoldAlert] = useState(null);
+  const newHoldAlertRef = useRef(null);
+  newHoldAlertRef.current = newHoldAlert;
   const baselineShelterRef = useRef(null);
   const knownHoldIdsRef = useRef(new Set());
 
-  const fetchShelters = useCallback(() => getShelters({ note: "Warden shelter status" }), []);
+  const fetchShelters = useCallback(
+    ({ signal } = {}) => getShelters({ note: "Warden shelter status", signal }),
+    []
+  );
   const { data: sheltersData, refreshNow: refreshShelters } = usePolling(fetchShelters, {
     intervalMs: 10000,
     enabled: isWarden && !isLiveUnlinked,
+    cacheKey: isWarden && !isLiveUnlinked ? "/shelters" : "",
   });
 
   const fetchHolds = useCallback(
-    () => getActiveHolds(selectedShelterId, { note: `Poll ${selectedShelterId} holds` }),
+    ({ signal } = {}) =>
+      getActiveHolds(selectedShelterId, { note: `Poll ${selectedShelterId} holds`, signal }),
     [selectedShelterId]
   );
   const {
@@ -196,15 +203,24 @@ export default function WardenPage() {
   } = usePolling(fetchHolds, {
     intervalMs: 4000,
     enabled: isWarden && !isLiveUnlinked && Boolean(selectedShelterId),
+    cacheKey:
+      isWarden && !isLiveUnlinked && selectedShelterId
+        ? `/shelters/${encodeURIComponent(selectedShelterId)}/holds`
+        : "",
   });
 
   const fetchBeds = useCallback(
-    () => getShelterBeds(selectedShelterId, { note: `Poll ${selectedShelterId} beds` }),
+    ({ signal } = {}) =>
+      getShelterBeds(selectedShelterId, { note: `Poll ${selectedShelterId} beds`, signal }),
     [selectedShelterId]
   );
   const { data: bedsData, refreshNow: refreshBeds } = usePolling(fetchBeds, {
     intervalMs: 4000,
     enabled: isWarden && !isLiveUnlinked && Boolean(selectedShelterId),
+    cacheKey:
+      isWarden && !isLiveUnlinked && selectedShelterId
+        ? `/shelters/${encodeURIComponent(selectedShelterId)}/beds`
+        : "",
   });
 
   useEffect(() => {
@@ -229,12 +245,12 @@ export default function WardenPage() {
       setNewHoldAlert(newlyArrived[newlyArrived.length - 1]);
       refreshBeds();
       refreshShelters();
-    } else if (newHoldAlert && !currentIds.has(newHoldAlert.hold_id)) {
+    } else if (newHoldAlertRef.current && !currentIds.has(newHoldAlertRef.current.hold_id)) {
       setNewHoldAlert(null);
     }
 
     knownHoldIdsRef.current = currentIds;
-  }, [holdsData, isWarden, newHoldAlert, refreshBeds, refreshShelters, selectedShelterId]);
+  }, [holdsData, isWarden, refreshBeds, refreshShelters, selectedShelterId]);
 
   useEffect(() => {
     if (!isWarden || !selectedShelterId) return undefined;
@@ -510,6 +526,8 @@ export default function WardenPage() {
         <img
           src="/visuals/rb-blankets.png"
           alt=""
+          width={112}
+          height={112}
           aria-hidden="true"
           className="rb-pixel-sticker rb-pixel-sticker--tr"
         />

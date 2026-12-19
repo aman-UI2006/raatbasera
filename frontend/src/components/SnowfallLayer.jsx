@@ -9,52 +9,35 @@ const SHADES = {
   amber: { stroke: "#d97706", fill: "#fde68a" },
 };
 
-// Richer distribution across 3 depth tiers, 5 shades, crystals + 4-point winter sparkles
+// Curated 20-flake multi-tier distribution (GPU transform + opacity only)
 const FLAKES = [
-  { id: 1, left: "3%", size: 16, kind: "crystal", shade: "cobalt", tier: "far", duration: "23s", delay: "-3s", drift: "18px", spin: "160deg" },
-  { id: 2, left: "7%", size: 28, kind: "crystal", shade: "glacier", tier: "near", duration: "14s", delay: "-9s", drift: "-24px", spin: "-150deg" },
-  { id: 3, left: "11%", size: 12, kind: "sparkle", shade: "amber", tier: "mid", duration: "17s", delay: "-1s", drift: "16px", spin: "210deg" },
-  { id: 4, left: "15%", size: 22, kind: "crystal", shade: "indigo", tier: "mid", duration: "18s", delay: "-12s", drift: "-20px", spin: "175deg" },
-  { id: 5, left: "19%", size: 11, kind: "sparkle", shade: "cobalt", tier: "far", duration: "24s", delay: "-6s", drift: "14px", spin: "-190deg" },
-  { id: 6, left: "23%", size: 30, kind: "crystal", shade: "slate", tier: "near", duration: "13.5s", delay: "-15s", drift: "-26px", spin: "145deg" },
-  { id: 7, left: "27%", size: 18, kind: "sparkle", shade: "glacier", tier: "mid", duration: "16.5s", delay: "-4s", drift: "22px", spin: "-170deg" },
-  { id: 8, left: "31%", size: 14, kind: "crystal", shade: "amber", tier: "far", duration: "22s", delay: "-18s", drift: "-15px", spin: "130deg" },
-  { id: 9, left: "35%", size: 26, kind: "crystal", shade: "cobalt", tier: "near", duration: "15s", delay: "-7s", drift: "24px", spin: "-160deg" },
-  { id: 10, left: "39%", size: 15, kind: "sparkle", shade: "indigo", tier: "mid", duration: "19s", delay: "-11s", drift: "-18px", spin: "200deg" },
-  { id: 11, left: "43%", size: 12, kind: "crystal", shade: "glacier", tier: "far", duration: "25s", delay: "-2s", drift: "16px", spin: "-140deg" },
-  { id: 12, left: "47%", size: 24, kind: "sparkle", shade: "amber", tier: "near", duration: "14.5s", delay: "-10s", drift: "-22px", spin: "180deg" },
-  { id: 13, left: "51%", size: 20, kind: "crystal", shade: "slate", tier: "mid", duration: "17.5s", delay: "-14s", drift: "20px", spin: "-165deg" },
-  { id: 14, left: "55%", size: 10, kind: "sparkle", shade: "cobalt", tier: "far", duration: "24s", delay: "-20s", drift: "-14px", spin: "220deg" },
-  { id: 15, left: "59%", size: 32, kind: "crystal", shade: "glacier", tier: "near", duration: "13s", delay: "-5s", drift: "26px", spin: "-155deg" },
-  { id: 16, left: "63%", size: 17, kind: "crystal", shade: "indigo", tier: "mid", duration: "18.5s", delay: "-16s", drift: "-19px", spin: "170deg" },
-  { id: 17, left: "67%", size: 13, kind: "sparkle", shade: "amber", tier: "far", duration: "21.5s", delay: "-8s", drift: "15px", spin: "-205deg" },
-  { id: 18, left: "71%", size: 27, kind: "crystal", shade: "cobalt", tier: "near", duration: "14.2s", delay: "-13s", drift: "-25px", spin: "150deg" },
-  { id: 19, left: "75%", size: 19, kind: "sparkle", shade: "slate", tier: "mid", duration: "16.8s", delay: "-3.5s", drift: "21px", spin: "-185deg" },
-  { id: 20, left: "79%", size: 14, kind: "crystal", shade: "glacier", tier: "far", duration: "23.5s", delay: "-17s", drift: "-16px", spin: "135deg" },
-  { id: 21, left: "83%", size: 25, kind: "crystal", shade: "indigo", tier: "near", duration: "15.2s", delay: "-6.5s", drift: "23px", spin: "-145deg" },
-  { id: 22, left: "87%", size: 16, kind: "sparkle", shade: "amber", tier: "mid", duration: "17.2s", delay: "-12.5s", drift: "-18px", spin: "195deg" },
-  { id: 23, left: "91%", size: 21, kind: "crystal", shade: "cobalt", tier: "mid", duration: "19.2s", delay: "-4.5s", drift: "19px", spin: "-175deg" },
-  { id: 24, left: "95%", size: 29, kind: "crystal", shade: "glacier", tier: "near", duration: "13.8s", delay: "-9.5s", drift: "-22px", spin: "160deg" },
-  { id: 25, left: "9%", size: 12, kind: "sparkle", shade: "indigo", tier: "far", duration: "25.5s", delay: "-21s", drift: "14px", spin: "215deg" },
-  { id: 26, left: "29%", size: 22, kind: "sparkle", shade: "cobalt", tier: "mid", duration: "16.2s", delay: "-14.5s", drift: "-20px", spin: "-190deg" },
-  { id: 27, left: "49%", size: 14, kind: "crystal", shade: "amber", tier: "far", duration: "22.5s", delay: "-11.5s", drift: "17px", spin: "150deg" },
-  { id: 28, left: "65%", size: 20, kind: "sparkle", shade: "glacier", tier: "mid", duration: "18s", delay: "-1.5s", drift: "-21px", spin: "-200deg" },
-  { id: 29, left: "81%", size: 11, kind: "sparkle", shade: "slate", tier: "far", duration: "24.8s", delay: "-19s", drift: "15px", spin: "180deg" },
-  { id: 30, left: "93%", size: 15, kind: "crystal", shade: "amber", tier: "far", duration: "21.8s", delay: "-7.5s", drift: "-17px", spin: "-165deg" },
+  { id: 1, left: "4%", size: 16, kind: "crystal", shade: "cobalt", tier: "far", duration: "23s", delay: "-3s", drift: "18px", spin: "160deg" },
+  { id: 2, left: "9%", size: 28, kind: "crystal", shade: "glacier", tier: "near", duration: "14s", delay: "-9s", drift: "-24px", spin: "-150deg" },
+  { id: 3, left: "14%", size: 13, kind: "sparkle", shade: "amber", tier: "mid", duration: "17s", delay: "-1s", drift: "16px", spin: "210deg" },
+  { id: 4, left: "19%", size: 22, kind: "crystal", shade: "indigo", tier: "mid", duration: "18s", delay: "-12s", drift: "-20px", spin: "175deg" },
+  { id: 5, left: "24%", size: 30, kind: "crystal", shade: "slate", tier: "near", duration: "13.5s", delay: "-15s", drift: "-26px", spin: "145deg" },
+  { id: 6, left: "29%", size: 18, kind: "sparkle", shade: "glacier", tier: "mid", duration: "16.5s", delay: "-4s", drift: "22px", spin: "-170deg" },
+  { id: 7, left: "34%", size: 14, kind: "crystal", shade: "amber", tier: "far", duration: "22s", delay: "-18s", drift: "-15px", spin: "130deg" },
+  { id: 8, left: "39%", size: 26, kind: "crystal", shade: "cobalt", tier: "near", duration: "15s", delay: "-7s", drift: "24px", spin: "-160deg" },
+  { id: 9, left: "44%", size: 15, kind: "sparkle", shade: "indigo", tier: "mid", duration: "19s", delay: "-11s", drift: "-18px", spin: "200deg" },
+  { id: 10, left: "49%", size: 24, kind: "sparkle", shade: "amber", tier: "near", duration: "14.5s", delay: "-10s", drift: "-22px", spin: "180deg" },
+  { id: 11, left: "54%", size: 20, kind: "crystal", shade: "slate", tier: "mid", duration: "17.5s", delay: "-14s", drift: "20px", spin: "-165deg" },
+  { id: 12, left: "59%", size: 32, kind: "crystal", shade: "glacier", tier: "near", duration: "13s", delay: "-5s", drift: "26px", spin: "-155deg" },
+  { id: 13, left: "64%", size: 17, kind: "crystal", shade: "indigo", tier: "mid", duration: "18.5s", delay: "-16s", drift: "-19px", spin: "170deg" },
+  { id: 14, left: "69%", size: 13, kind: "sparkle", shade: "amber", tier: "far", duration: "21.5s", delay: "-8s", drift: "15px", spin: "-205deg" },
+  { id: 15, left: "74%", size: 27, kind: "crystal", shade: "cobalt", tier: "near", duration: "14.2s", delay: "-13s", drift: "-25px", spin: "150deg" },
+  { id: 16, left: "79%", size: 19, kind: "sparkle", shade: "slate", tier: "mid", duration: "16.8s", delay: "-3.5s", drift: "21px", spin: "-185deg" },
+  { id: 17, left: "84%", size: 25, kind: "crystal", shade: "indigo", tier: "near", duration: "15.2s", delay: "-6.5s", drift: "23px", spin: "-145deg" },
+  { id: 18, left: "89%", size: 16, kind: "sparkle", shade: "amber", tier: "mid", duration: "17.2s", delay: "-12.5s", drift: "-18px", spin: "195deg" },
+  { id: 19, left: "93%", size: 21, kind: "crystal", shade: "cobalt", tier: "mid", duration: "19.2s", delay: "-4.5s", drift: "19px", spin: "-175deg" },
+  { id: 20, left: "96%", size: 29, kind: "crystal", shade: "glacier", tier: "near", duration: "13.8s", delay: "-9.5s", drift: "-22px", spin: "160deg" },
 ];
 
 const ARM_ANGLES = [0, 60, 120, 180, 240, 300];
 
 function FrostSnowflakeSvg({ size, stroke, fill }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
       {ARM_ANGLES.map((angle) => (
         <g key={angle} transform={`rotate(${angle} 16 16)`}>
           <path
@@ -80,14 +63,7 @@ function FrostSnowflakeSvg({ size, stroke, fill }) {
 
 function FourPointSparkleSvg({ size, stroke, fill }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
         d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"
         fill={fill}
@@ -106,6 +82,9 @@ export default function SnowfallLayer() {
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
   );
+  const [tabHidden, setTabHidden] = useState(
+    () => typeof document !== "undefined" && document.visibilityState === "hidden"
+  );
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return undefined;
@@ -116,13 +95,22 @@ export default function SnowfallLayer() {
     return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const onVis = () => setTabHidden(document.visibilityState === "hidden");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
   if (reducedMotion) return null;
 
   const isMapRoute = location.pathname === "/map";
 
   return (
     <div
-      className={`rb-global-snow ${isMapRoute ? "rb-global-snow--subtle" : ""}`.trim()}
+      className={`rb-global-snow ${isMapRoute ? "rb-global-snow--subtle" : ""} ${
+        tabHidden ? "rb-global-snow--paused" : ""
+      }`.trim()}
       aria-hidden="true"
     >
       {FLAKES.map((flake) => {

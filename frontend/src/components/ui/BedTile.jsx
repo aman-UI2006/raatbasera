@@ -7,13 +7,19 @@ export default function BedTile({ bed, selected = false, disabled = false, onTog
 
   let subtext = meta.label;
   if (bed.status === "HELD") {
-    subtext = bed.is_mine ? `Your Hold${bed.pickup_code ? ` (${bed.pickup_code})` : ""}` : "Held by another van";
+    subtext = bed.is_mine
+      ? `Your Hold${bed.pickup_code ? ` (${bed.pickup_code})` : ""}`
+      : "Held by another van";
   }
 
   return (
     <button
       type="button"
       disabled={!clickable}
+      aria-pressed={clickable ? selected : undefined}
+      aria-label={`${bed.label} (${bed.zone || "Shelter"} zone): ${subtext}${
+        selected ? ", selected" : ""
+      }`}
       onClick={() => clickable && onToggle?.(bed.label)}
       className={`rb-bed-tile ${selected ? "selected" : ""}`.trim()}
       style={{
@@ -23,7 +29,7 @@ export default function BedTile({ bed, selected = false, disabled = false, onTog
       }}
     >
       <div className="rb-bed-top">
-        <span>{bed.label}</span>
+        <span className="rb-tabular">{bed.label}</span>
         <span style={{ color: meta.cssColor }} aria-hidden="true">
           {meta.symbol}
         </span>

@@ -6,7 +6,7 @@ import {
   signInWithCognito,
   signUpWithCognito,
 } from "../api/cognitoAuth.js";
-import { setAuthTokenGetter } from "../api/client.js";
+import { clearApiCache, setAuthTokenGetter } from "../api/client.js";
 import { clearRouteMemory } from "./useRouteMemory.js";
 
 const STORAGE_KEY = "raatbasera_auth_v1";
@@ -108,6 +108,7 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem(PROTOTYPE_MODE_KEY);
       setPrototypeModeState(null);
     }
+    clearApiCache();
     setAuthTokenGetter(() => (isSessionValid(enriched) ? enriched.idToken : ""));
     setAuthMode(mode);
     setLandingRoute(resolvedLanding);
@@ -163,6 +164,7 @@ export function AuthProvider({ children }) {
     sessionStorage.removeItem(LANDING_ROUTE_KEY);
     sessionStorage.removeItem(PROTOTYPE_MODE_KEY);
     clearRouteMemory();
+    clearApiCache();
     setAuthMode(null);
     setLandingRoute(null);
     setPrototypeModeState(null);

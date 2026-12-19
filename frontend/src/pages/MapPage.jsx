@@ -7,6 +7,7 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import { UnlinkedMapIllustration } from "../components/Visuals.jsx";
 import {
   DEFAULT_CENTER,
   DELHI_NCR_PRESETS,
@@ -452,20 +453,23 @@ export default function MapPage() {
         const color = isVanSelected ? "#1d4ed8" : "#374151";
         const vanIcon = L.divIcon({
           className: "",
-          iconSize: [32, 32],
-          iconAnchor: [16, 16],
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
           html: `
-            <div title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route" style="
-              width:32px;height:32px;border-radius:50%;
-              background:#ffffff;border:2px solid ${color};
-              ${isVanSelected ? "outline:2px solid #1d4ed8;outline-offset:2px;" : ""}
-              display:flex;align-items:center;justify-content:center;
-              cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.22);
-            ">
-              <div style="transform:rotate(${Number(van.headingDeg || 0)}deg);line-height:1;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="${color}" aria-hidden="true">
-                  <path d="M12 2L19 21L12 17L5 21L12 2Z" />
-                </svg>
+            <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
+              ${isVanSelected ? '<div class="rb-van-pulse"></div>' : ""}
+              <div style="
+                position:relative;z-index:1;
+                width:30px;height:30px;border-radius:50%;
+                background:#ffffff;border:2px solid ${color};
+                display:flex;align-items:center;justify-content:center;
+                cursor:pointer;
+              ">
+                <div style="transform:rotate(${Number(van.headingDeg || 0)}deg);line-height:1;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="${color}" aria-hidden="true">
+                    <path d="M12 2L19 21L12 17L5 21L12 2Z" />
+                  </svg>
+                </div>
               </div>
             </div>
           `,
@@ -883,60 +887,50 @@ export default function MapPage() {
 
         <div className="rb-grid-map">
           <div>
-            <div style={{ position: "relative" }}>
-              <div ref={mapContainerRef} className="rb-map-box" />
-              {!isLiveUnlinked && fleet.selectedVan && vanNearest?.shelter && (
-                <div
-                  style={{
-                    position: "absolute",
-                    left: "12px",
-                    right: "12px",
-                    bottom: "12px",
-                    zIndex: 500,
-                    background: "var(--bg-surface)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "10px 12px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <div className="rb-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-                    <div className="rb-row" style={{ flexWrap: "wrap" }}>
-                      <StatusTag status="HELD" text="SIMULATION (Client-Side Motion)" />
-                      <strong>{fleet.selectedVan.label}</strong>
-                      <span className="rb-muted">→</span>
-                      <strong className="rb-mono">{vanNearest.shelter.shelter_id}</strong>
-                      <strong>{vanNearest.shelter.name}</strong>
-                    </div>
-                    <div className="rb-row">
-                      <StatusTag status={vanNearest.shelter.display_status} />
-                      <Button size="sm" onClick={fleet.clearSelectedVan}>
-                        Clear
-                      </Button>
-                    </div>
+            <div ref={mapContainerRef} className="rb-map-box" />
+
+            {!isLiveUnlinked && fleet.selectedVan && vanNearest?.shelter && (
+              <div className="rb-map-sheet" role="region" aria-label="Selected simulated van route">
+                <div className="rb-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+                  <div className="rb-row" style={{ flexWrap: "wrap" }}>
+                    <StatusTag status="SIMULATION" text="SIMULATION (Client-Side Motion)" />
+                    <strong>{fleet.selectedVan.label}</strong>
+                    <span className="rb-muted">→</span>
+                    <strong className="rb-mono">{vanNearest.shelter.shelter_id}</strong>
+                    <strong>{vanNearest.shelter.name}</strong>
                   </div>
-                  <div className="rb-row" style={{ justifyContent: "space-between", flexWrap: "wrap", fontSize: "12px" }}>
-                    <span>
-                      Distance: <strong className="rb-mono">{vanNearest.distanceKm} km</strong> (
-                      {vanNearest.bearing.cardinal} {vanNearest.bearing.degrees}°) · Patrol ETA:{" "}
-                      <strong>{vanNearest.etaBand.label}</strong> · Open:{" "}
-                      <strong>
-                        {vanNearest.shelter.available_beds}/{vanNearest.shelter.total_beds}
-                      </strong>
-                    </span>
-                    <Link
-                      className="rb-btn rb-btn-sm rb-btn-primary"
-                      to={`/shelters/${vanNearest.shelter.shelter_id}`}
-                      state={{ from: "/map" }}
-                    >
-                      Open Bed Grid
-                    </Link>
+                  <div className="rb-row">
+                    <StatusTag status={vanNearest.shelter.display_status} />
+                    <Button size="sm" onClick={fleet.clearSelectedVan}>
+                      Clear
+                    </Button>
                   </div>
                 </div>
-              )}
-            </div>
+                <div
+                  className="rb-row rb-tabular"
+                  style={{ justifyContent: "space-between", flexWrap: "wrap", fontSize: "12px" }}
+                >
+                  <span>
+                    Distance: <strong className="rb-mono">{vanNearest.distanceKm} km</strong> (
+                    {vanNearest.bearing.cardinal} {vanNearest.bearing.degrees}°) · Patrol ETA:{" "}
+                    <strong title={vanNearest.etaBand.label}>
+                      ~{vanNearest.etaBand.minMinutes}–{vanNearest.etaBand.maxMinutes} min
+                    </strong>{" "}
+                    · Open:{" "}
+                    <strong>
+                      {vanNearest.shelter.available_beds}/{vanNearest.shelter.total_beds}
+                    </strong>
+                  </span>
+                  <Link
+                    className="rb-btn rb-btn-sm rb-btn-primary"
+                    to={`/shelters/${vanNearest.shelter.shelter_id}`}
+                    state={{ from: "/map" }}
+                  >
+                    Open Bed Grid
+                  </Link>
+                </div>
+              </div>
+            )}
 
             <div
               className="rb-row"
@@ -988,7 +982,8 @@ export default function MapPage() {
                 title="Real Location Telemetry"
                 subtitle="Client-side coordinates only — no synthetic shelter inventory shown"
               >
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px", fontSize: "13px" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
+                  <UnlinkedMapIllustration />
                   <div>
                     Origin Mode: <strong className="rb-mono">{originMode}</strong>
                   </div>
@@ -1080,7 +1075,7 @@ export default function MapPage() {
                         <StatusTag status={s.display_status} />
                       </div>
 
-                      <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
+                      <div className="rb-row rb-tabular" style={{ justifyContent: "space-between", fontSize: "12px" }}>
                         <span>
                           Open: <strong>{s.available_beds}</strong>/{s.total_beds} ·{" "}
                           <span className="rb-mono">
@@ -1093,9 +1088,10 @@ export default function MapPage() {
                         </span>
                       </div>
 
-                      <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                        <span className="rb-muted">
-                          ETA: {s.etaBand.label} · Heartbeat: {formatHeartbeatAge(s.last_verified_at)}
+                      <div className="rb-row rb-tabular" style={{ justifyContent: "space-between", fontSize: "12px" }}>
+                        <span className="rb-muted" title={s.etaBand.label}>
+                          ETA: <strong>~{s.etaBand.minMinutes}–{s.etaBand.maxMinutes} min</strong> · Heartbeat:{" "}
+                          {formatHeartbeatAge(s.last_verified_at)}
                         </span>
                         <Link
                           className="rb-btn rb-btn-sm rb-btn-primary"

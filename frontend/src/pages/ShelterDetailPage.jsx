@@ -78,6 +78,9 @@ export default function ShelterDetailPage() {
       : null;
 
   const remainingSec = useServerCountdown(activeHold?.expires_at);
+  const countdownWindowSec = remainingSec > 15 || !demoMode ? 900 : 15;
+  const countdownScale =
+    activeHold && remainingSec > 0 ? Math.min(1, Math.max(0.02, remainingSec / countdownWindowSec)) : 0;
 
   const handleCopyHandoff = async () => {
     if (!activeHold) return;
@@ -201,7 +204,7 @@ export default function ShelterDetailPage() {
         }
         actions={
           <div className="rb-row">
-            {authMode === "real" && isSimulationMode && <StatusTag status="HELD" text="SIMULATION" />}
+            {authMode === "real" && isSimulationMode && <StatusTag status="SIMULATION" text="SIMULATION" />}
             {shelter && <StatusTag status={shelter.display_status} />}
             <Button size="sm" onClick={refreshNow}>
               Refresh
@@ -348,16 +351,26 @@ export default function ShelterDetailPage() {
                   </div>
                   <div>
                     Time remaining:{" "}
-                    <strong className="rb-mono">
+                    <strong className="rb-mono rb-tabular">
                       {remainingSec > 0 ? formatCountdown(remainingSec) : "Expired / Releasing"}
                     </strong>{" "}
                     (Expires at{" "}
-                    <span className="rb-mono">
+                    <span className="rb-mono rb-tabular">
                       {activeHold.expires_at
                         ? new Date(activeHold.expires_at * 1000).toLocaleTimeString()
                         : "N/A"}
                     </span>
                     )
+                  </div>
+                  <div className="rb-countdown-track" aria-hidden="true">
+                    <div
+                      className="rb-countdown-fill"
+                      style={{
+                        transform: `scaleX(${countdownScale})`,
+                        backgroundColor:
+                          remainingSec <= 5 ? "var(--status-unverified)" : "var(--status-verified)",
+                      }}
+                    />
                   </div>
                   <div className="rb-muted" style={{ fontSize: "12px", marginTop: "4px" }}>
                     Handoff: Share this Hold ID and 4-digit pickup code with the shelter Warden on arrival — a{" "}
@@ -368,6 +381,27 @@ export default function ShelterDetailPage() {
             </Banner>
           </div>
         )}
+
+        <div className="rb-legend" role="note" aria-label="Bed status legend">
+          <strong>Seat-Map Legend:</strong>
+          <StatusTag status="AVAILABLE" />
+          <StatusTag status="HELD" />
+          <StatusTag status="OCCUPIED" />
+          <span className="rb-row" style={{ gap: "6px" }}>
+            <span
+              aria-hidden="true"
+              style={{
+                display: "inline-block",
+                width: "14px",
+                height: "14px",
+                borderRadius: "4px",
+                border: "2px solid var(--accent)",
+                background: "var(--bg-surface)",
+              }}
+            />
+            <span>Selected (max 3)</span>
+          </span>
+        </div>
 
         {loading && beds.length === 0 ? (
           <p className="rb-muted">Loading 12-bed grid...</p>
@@ -394,15 +428,7 @@ export default function ShelterDetailPage() {
         )}
 
         {isVolunteer && (
-          <div
-            className="rb-row"
-            style={{
-              justifyContent: "space-between",
-              borderTop: "1px solid var(--border)",
-              paddingTop: "12px",
-              marginTop: "8px",
-            }}
-          >
+          <div className="rb-sticky-dock">
             <div className="rb-row">
               <label className="rb-row" style={{ cursor: "pointer" }}>
                 <input
@@ -414,7 +440,7 @@ export default function ShelterDetailPage() {
                   Demo Timer ({demoMode ? "15s Demo" : "15m Prod"})
                 </span>
               </label>
-              <span className="rb-muted" style={{ fontSize: "12px" }}>
+              <span className="rb-muted rb-tabular" style={{ fontSize: "12px" }}>
                 Selected ({selectedBeds.length}/3):{" "}
                 <strong className="rb-mono">{selectedBeds.join(", ") || "None"}</strong>
               </span>

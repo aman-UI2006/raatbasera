@@ -5,6 +5,7 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import { WinterRescueEmblem } from "../components/Visuals.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 
 export default function LoginPage() {
@@ -138,16 +139,6 @@ export default function LoginPage() {
 
   return (
     <div className="rb-login-wrap">
-      <div className="rb-row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: "24px" }}>RaatBasera v1</h1>
-          <p className="rb-muted" style={{ margin: "4px 0 0" }}>
-            Delhi-NCR Night Shelter Atomic Bed Dispatch &amp; Verification
-          </p>
-        </div>
-        <span className="rb-brand-code">ap-southeast-2</span>
-      </div>
-
       {error && (
         <Banner
           tone="danger"
@@ -163,8 +154,49 @@ export default function LoginPage() {
         </Banner>
       )}
 
-      <div className="rb-grid-2">
-        <Card
+      <div className="rb-login-editorial">
+        <aside className="rb-grid-backdrop">
+          <div>
+            <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "18px" }}>
+              <div className="rb-row">
+                <WinterRescueEmblem size={34} />
+                <div>
+                  <h1 style={{ margin: 0, fontSize: "22px", letterSpacing: "-0.02em" }}>
+                    RaatBasera v1
+                  </h1>
+                  <div className="rb-muted" style={{ fontSize: "12px" }}>
+                    Winter Shelter Dispatch &amp; Bed Verification
+                  </div>
+                </div>
+              </div>
+              <span className="rb-brand-code">ap-southeast-2</span>
+            </div>
+
+            <p style={{ margin: "0 0 16px", fontSize: "15px", lineHeight: 1.55, color: "var(--ink-secondary)" }}>
+              Real-time night shelter bed coordination so outreach vans never arrive to locked doors or stale counts.
+            </p>
+
+            <div className="rb-trust-pills">
+              <span className="rb-trust-pill">Atomic DynamoDB Locks</span>
+              <span className="rb-trust-pill">2-Hr Warden Heartbeat</span>
+              <span className="rb-trust-pill">15m Auto-Release Timer</span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              borderTop: "1px solid var(--border)",
+              paddingTop: "12px",
+              fontSize: "12px",
+              color: "var(--text-muted)",
+            }}
+          >
+            Volunteers self-register via email OTP and start on an unlinked real-location prototype map with opt-in simulation fixtures; Warden accounts are admin-provisioned.
+          </div>
+        </aside>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+          <Card
           title={
             mode === "signin"
               ? "Amazon Cognito Sign In"
@@ -312,6 +344,7 @@ export default function LoginPage() {
             </p>
           </div>
         </Card>
+        </div>
       </div>
 
       <Card>
@@ -321,7 +354,7 @@ export default function LoginPage() {
               status={health.state === "ok" ? "VERIFIED" : health.state === "error" ? "FULL" : "UNVERIFIED"}
               text={health.state === "ok" ? "API Connected" : health.state === "error" ? "API Offline" : "Checking"}
             />
-            <span className="rb-mono" style={{ fontSize: "12px" }}>
+            <span className="rb-mono rb-tabular" style={{ fontSize: "12px" }}>
               GET /health — {health.detail}
             </span>
           </div>

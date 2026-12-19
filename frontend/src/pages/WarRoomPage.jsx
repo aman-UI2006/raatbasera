@@ -119,7 +119,7 @@ function VanOutcomePanel({
               <div className="rb-muted" style={{ fontSize: "11px" }}>
                 SERVER COUNTDOWN
               </div>
-              <div className="rb-mono" style={{ fontSize: "16px", fontWeight: 700 }}>
+              <div className="rb-mono rb-tabular" style={{ fontSize: "16px", fontWeight: 700 }}>
                 {checkedInInfo
                   ? "CHECKED_IN"
                   : remainingSec > 0
@@ -516,6 +516,22 @@ export default function WarRoomPage() {
           </div>
         )}
 
+        <div
+          style={{
+            marginBottom: "14px",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-sm)",
+            background: "var(--bg-page)",
+            padding: "8px",
+          }}
+        >
+          <img
+            src="/visuals/rb-flow.svg"
+            alt="RaatBasera serverless concurrency lock flow: Patrol Van -> HTTP API + Lambda -> DynamoDB Lock -> Step Functions + Warden"
+            style={{ width: "100%", height: "auto", maxHeight: "108px", display: "block" }}
+          />
+        </div>
+
         <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "12px" }}>
           <div className="rb-row">
             <div className="rb-field">
@@ -599,17 +615,23 @@ export default function WarRoomPage() {
 
         <div className="rb-row" style={{ fontSize: "12px", flexWrap: "wrap" }}>
           {isSandbox ? (
-            <StatusTag
-              status={vans ? "VERIFIED" : "UNVERIFIED"}
-              text={vans ? "3 Cognito JWTs Ready (Van #1, Van #2, Warden)" : "Initializing Cognito JWTs..."}
-            />
+            <div className="rb-row" style={{ flexWrap: "wrap" }}>
+              <StatusTag status="SIMULATION" text="JUDGE SANDBOX" />
+              <StatusTag
+                status={vans ? "VERIFIED" : "UNVERIFIED"}
+                text={vans ? "3 Cognito JWTs Ready (Van #1, Van #2, Warden)" : "Initializing Cognito JWTs..."}
+              />
+            </div>
           ) : (
-            <StatusTag
-              status={idToken ? "VERIFIED" : "UNVERIFIED"}
-              text={`Real Session Telemetry (${user?.email || "Authenticated"} — ${
-                user?.groups?.join(", ") || "No group"
-              })`}
-            />
+            <div className="rb-row" style={{ flexWrap: "wrap" }}>
+              {isSimulationMode && <StatusTag status="SIMULATION" text="SIMULATION" />}
+              <StatusTag
+                status={idToken ? "VERIFIED" : "UNVERIFIED"}
+                text={`Real Session Telemetry (${user?.email || "Authenticated"} — ${
+                  user?.groups?.join(", ") || "No group"
+                })`}
+              />
+            </div>
           )}
           {activeShelter && (
             <span className="rb-muted">
@@ -716,13 +738,13 @@ export default function WarRoomPage() {
               ) : (
                 telemetry.map((row) => (
                   <tr key={row.id}>
-                    <td className="rb-mono">{row.timestamp}</td>
+                    <td className="rb-mono rb-tabular">{row.timestamp}</td>
                     <td className="rb-mono">{row.method}</td>
                     <td className="rb-mono">{row.path}</td>
-                    <td className="rb-mono">
+                    <td className="rb-mono rb-tabular">
                       <strong>{row.status}</strong>
                     </td>
-                    <td className="rb-mono">{row.latencyMs} ms</td>
+                    <td className="rb-mono rb-tabular">{row.latencyMs} ms</td>
                     <td>{row.note}</td>
                   </tr>
                 ))

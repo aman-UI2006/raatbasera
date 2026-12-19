@@ -8,6 +8,7 @@ import {
 } from "../hooks/useRouteMemory.js";
 import Button from "./ui/Button.jsx";
 import StatusTag from "./ui/StatusTag.jsx";
+import { WinterRescueEmblem } from "./Visuals.jsx";
 
 export default function AppShell({ children }) {
   const {
@@ -40,6 +41,7 @@ export default function AppShell({ children }) {
         <div className="rb-topbar-inner">
           <div className="rb-row">
             <NavLink to="/map" state={{ from: location.pathname }} className="rb-brand">
+              <WinterRescueEmblem size={22} />
               <span>RaatBasera</span>
               <span className="rb-brand-code">v1</span>
             </NavLink>
@@ -77,11 +79,14 @@ export default function AppShell({ children }) {
               )}
               {authMode === "real" && isSimulationMode && (
                 <div className="rb-row">
-                  <StatusTag status="HELD" text="SIMULATION" />
+                  <StatusTag status="SIMULATION" text="SIMULATION" />
                   <Button size="sm" onClick={exitSimulationMode}>
                     Exit Simulation
                   </Button>
                 </div>
+              )}
+              {authMode === "sandbox" && (
+                <StatusTag status="SIMULATION" text="JUDGE SANDBOX" />
               )}
               <div className="rb-user-meta">
                 <div>

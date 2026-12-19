@@ -87,7 +87,7 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
           </span>
           <span className="rb-mono">Beds: {hold.bed_ids.join(", ")}</span>
         </div>
-        <span className="rb-mono" style={{ fontWeight: 700 }}>
+        <span className="rb-mono rb-tabular" style={{ fontWeight: 700 }}>
           {remainingSec > 0 ? `${formatCountdown(remainingSec)} left` : "Expiring..."}
         </span>
       </div>
@@ -102,22 +102,56 @@ function HoldQueueRow({ hold, shelterId, onCheckedIn }) {
         </Banner>
       )}
 
-      <form onSubmit={handleSubmit} className="rb-row">
-        <input
-          type="text"
-          inputMode="numeric"
-          maxLength={4}
-          required
-          aria-label={`4-digit pickup code for ${hold.hold_id}`}
-          className="rb-input rb-mono"
-          style={{ width: "140px" }}
-          placeholder="4-digit code"
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-        />
-        <Button type="submit" variant="primary" size="sm" disabled={busy || code.trim().length !== 4}>
-          {busy ? "Verifying..." : "Verify & Check In"}
-        </Button>
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        <div className="rb-row">
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            required
+            aria-label={`4-digit pickup code for ${hold.hold_id}`}
+            className="rb-input rb-mono rb-tabular"
+            style={{ width: "140px" }}
+            placeholder="4-digit code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
+          />
+          <Button type="submit" variant="primary" size="sm" disabled={busy || code.trim().length !== 4}>
+            {busy ? "Verifying..." : "Verify & Check In"}
+          </Button>
+        </div>
+        <div className="rb-keypad" role="group" aria-label={`Pickup code keypad for ${hold.hold_id}`}>
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((digit) => (
+            <Button
+              key={digit}
+              type="button"
+              size="sm"
+              className="rb-mono rb-tabular"
+              disabled={busy || code.length >= 4}
+              onClick={() => setCode((prev) => `${prev}${digit}`.slice(0, 4))}
+            >
+              {digit}
+            </Button>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            aria-label="Backspace digit"
+            disabled={busy || code.length === 0}
+            onClick={() => setCode((prev) => prev.slice(0, -1))}
+          >
+            ⌫
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            aria-label="Clear code"
+            disabled={busy || code.length === 0}
+            onClick={() => setCode("")}
+          >
+            CLR
+          </Button>
+        </div>
       </form>
     </div>
   );
@@ -365,7 +399,15 @@ export default function WardenPage() {
               )}
             </select>
 
-            <Button variant="primary" onClick={handleHeartbeat} disabled={hbBusy}>
+            <Button
+              variant="primary"
+              style={{
+                backgroundColor: "var(--status-verified)",
+                borderColor: "var(--status-verified)",
+              }}
+              onClick={handleHeartbeat}
+              disabled={hbBusy}
+            >
               {hbBusy ? "Sending Heartbeat..." : "Confirm Open (2-Hr Heartbeat)"}
             </Button>
             <Link className="rb-btn rb-btn-sm" to="/map" state={{ from: "/warden" }}>
@@ -375,7 +417,7 @@ export default function WardenPage() {
         }
       >
         {activeShelter && (
-          <div className="rb-row" style={{ marginBottom: "10px" }}>
+          <div className="rb-row rb-tabular" style={{ marginBottom: "10px" }}>
             <StatusTag status={activeShelter.display_status} />
             <span className="rb-muted" style={{ fontSize: "12px" }}>
               Last heartbeat: <strong>{formatHeartbeatAge(activeShelter.last_verified_at)}</strong> | Open

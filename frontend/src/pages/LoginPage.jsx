@@ -5,7 +5,12 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
-import { WinterRescueEmblem } from "../components/Visuals.jsx";
+import {
+  CurvedArrowIcon,
+  VanMiniIcon,
+  WardenLanternIcon,
+  WinterRescueEmblem,
+} from "../components/Visuals.jsx";
 import { useAuth } from "../hooks/useAuth.js";
 
 export default function LoginPage() {
@@ -37,7 +42,7 @@ export default function LoginPage() {
         if (!active) return;
         setHealth({
           state: "ok",
-          detail: `${res.service} | ${res.region} | ${res.table}`,
+          detail: `${res.service} | ${res.region} | ${res.table} | 100% AWS Serverless Native`,
         });
       })
       .catch((err) => {
@@ -159,51 +164,74 @@ export default function LoginPage() {
           <div className="rb-snow-field" aria-hidden="true" />
           <div style={{ position: "relative", zIndex: 2 }}>
             <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "14px" }}>
-              <div className="rb-row">
-                <WinterRescueEmblem size={32} />
-                <span className="rb-eyebrow">Winter Shelter Dispatch</span>
+              <div className="rb-row" style={{ gap: "8px" }}>
+                <WinterRescueEmblem size={28} />
+                <span className="rb-trust-pill">AWS SERVERLESS DISPATCH · WINTER HACKS 2026</span>
               </div>
-              <span className="rb-brand-code">ap-southeast-2</span>
+              <span className="rb-region-pill">
+                <span className="rb-region-dot" aria-hidden="true" />
+                <span>ap-southeast-2</span>
+              </span>
             </div>
 
-            <div className="rb-trust-pills" style={{ marginBottom: "16px" }}>
-              <span className="rb-trust-pill">Atomic DynamoDB Locks</span>
-              <span className="rb-trust-pill">2-Hr Warden Heartbeat</span>
-              <span className="rb-trust-pill rb-lantern-pill">15m Auto-Release</span>
-            </div>
-
-            <h1 className="rb-hero-title" style={{ marginBottom: "14px" }}>
-              Every Bed <span className="rb-highlight-box">VERIFIED.</span> Every Night.
+            <h1 className="rb-hero-title rb-hero-stacked" style={{ marginBottom: "12px" }}>
+              <span>Every Bed</span>
+              <span>
+                <span className="rb-highlight-box">VERIFIED.</span>
+              </span>
+              <span>Every Night.</span>
             </h1>
 
-            <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.55, color: "var(--ink-secondary)" }}>
-              Real-time night shelter bed coordination so outreach vans never arrive to locked doors or stale counts.
+            <p style={{ margin: 0, maxWidth: "48ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
+              Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
             </p>
           </div>
 
           <section className="rb-sandbox-spotlight" aria-label="1-Click Judge Sandbox">
-            <div className="rb-row" style={{ justifyContent: "space-between", gap: "8px" }}>
-              <span className="rb-sandbox-badge">JUDGE SANDBOX · REAL COGNITO JWT</span>
+            <div className="rb-sandbox-header">
+              <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+                <h2 className="rb-sandbox-title">1-CLICK JUDGE SANDBOX</h2>
+                <span className="rb-sandbox-badge">
+                  REAL COGNITO JWT AUTHORIZER · FULLY PROVISIONED
+                </span>
+              </div>
+              <div className="rb-sandbox-callout" aria-hidden="true">
+                <span>TEST ATOMIC LOCKS &amp; RBAC IN 1 CLICK</span>
+                <CurvedArrowIcon />
+              </div>
             </div>
-            <h2 className="rb-sandbox-title">1-Click Judge Sandbox</h2>
-            <div className="rb-sandbox-actions">
-              <Button
-                variant="primary"
+
+            <div className="rb-sandbox-cta-stack">
+              <button
+                type="button"
+                className="rb-sandbox-cta rb-sandbox-cta--volunteer"
                 disabled={busy}
                 onClick={() => handleSandboxSignIn("volunteer1", "/map")}
               >
-                Sign In as Patrol Van #1 (Volunteer)
-              </Button>
-              <Button
+                <span className="rb-row" style={{ gap: "9px" }}>
+                  <VanMiniIcon />
+                  <span>Sign In as Patrol Van #1 (Volunteer)</span>
+                </span>
+                <span className="rb-role-chip">ROLE: VOLUNTEER</span>
+              </button>
+
+              <button
+                type="button"
+                className="rb-sandbox-cta rb-sandbox-cta--warden"
                 disabled={busy}
                 onClick={() => handleSandboxSignIn("warden", "/warden")}
               >
-                Sign In as Shelter Warden
-              </Button>
+                <span className="rb-row" style={{ gap: "9px" }}>
+                  <WardenLanternIcon />
+                  <span>Sign In as Shelter Warden</span>
+                </span>
+                <span className="rb-role-chip">ROLE: WARDEN</span>
+              </button>
             </div>
-            <p className="rb-muted" style={{ margin: 0, fontSize: "12px" }}>
-              Enforces real HTTP API Cognito JWT verification, atomic DynamoDB locking, and 403 RBAC checks.
-            </p>
+
+            <div className="rb-sandbox-footer">
+              Concurrency Verified · 15s Demo TTL · 403 Role-Based Guardrails · Step Functions Auto-Release
+            </div>
           </section>
 
           <div
@@ -212,7 +240,8 @@ export default function LoginPage() {
               zIndex: 2,
               borderTop: "1px solid var(--border)",
               paddingTop: "12px",
-              paddingRight: "76px",
+              paddingRight: "84px",
+              minHeight: "54px",
               fontSize: "12px",
               color: "var(--text-muted)",
             }}
@@ -355,7 +384,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <Card className="rb-enter rb-enter--3">
+      <Card className="rb-health-strip rb-enter rb-enter--3">
         <div className="rb-row" style={{ justifyContent: "space-between" }}>
           <div className="rb-row">
             <StatusTag
@@ -363,7 +392,7 @@ export default function LoginPage() {
               text={health.state === "ok" ? "API Connected" : health.state === "error" ? "API Offline" : "Checking"}
             />
             <span className="rb-mono rb-tabular" style={{ fontSize: "12px" }}>
-              GET /health — {health.detail}
+              GET /health - {health.detail}
             </span>
           </div>
         </div>

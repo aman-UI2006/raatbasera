@@ -49,3 +49,48 @@ export function UnlinkedMapIllustration() {
     </svg>
   );
 }
+
+export function VanMiniIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3 7.5A1.5 1.5 0 0 1 4.5 6H14.5L19.5 10.5V16.5A1 1 0 0 1 18.5 17.5H17.5M3 7.5V16.5A1 1 0 0 0 4 17.5H5.5M3 7.5H13.5V12.5H20"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="7.5" cy="17.5" r="2" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="15.5" cy="17.5" r="2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function WardenLanternIcon({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 5H15M10 5V3.5A1.5 1.5 0 0 1 11.5 2H12.5A1.5 1.5 0 0 1 14 3.5V5M7.5 8.5H16.5L17.5 17.5H6.5L7.5 8.5ZM5.5 20.5H18.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="13" r="1.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function CurvedArrowIcon() {
+  return (
+    <svg width="26" height="22" viewBox="0 0 26 22" fill="none" aria-hidden="true">
+      <path
+        d="M4 3C13 3 20 8 20 18M20 18L15.5 14M20 18L24 13.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

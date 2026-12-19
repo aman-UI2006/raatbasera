@@ -164,9 +164,14 @@ export default function LoginPage() {
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
           <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
-            <div className="rb-row" style={{ gap: "12px" }}>
+            <div className="rb-row" style={{ gap: "14px" }}>
               <WinterRescueEmblem size={64} />
-              <span className="rb-trust-pill">AWS SERVERLESS DISPATCH · WINTER HACKS 2026</span>
+              <div className="rb-bilingual-lockup" aria-label="RaatBasera bilingual mark">
+                <div className="rb-bilingual-text">
+                  <span className="rb-bilingual-hi">रात बसेरा</span>
+                  <span className="rb-bilingual-en">RAATBASERA</span>
+                </div>
+              </div>
             </div>
             <span className="rb-region-pill">
               <span className="rb-region-dot" aria-hidden="true" />
@@ -176,22 +181,13 @@ export default function LoginPage() {
 
           <div className="rb-hero-split">
             <div>
-              <div className="rb-hero-brand-row" style={{ marginBottom: "12px" }}>
-                <h1 className="rb-hero-title rb-hero-stacked">
-                  <span>Every Bed</span>
-                  <span>
-                    <span className="rb-highlight-box">VERIFIED.</span>
-                  </span>
-                  <span>Every Night.</span>
-                </h1>
-
-                <div className="rb-bilingual-lockup" aria-label="RaatBasera bilingual mark">
-                  <div className="rb-bilingual-text">
-                    <span className="rb-bilingual-hi">रात बसेरा</span>
-                    <span className="rb-bilingual-en">RAATBASERA</span>
-                  </div>
-                </div>
-              </div>
+              <h1 className="rb-hero-title rb-hero-stacked" style={{ marginBottom: "12px" }}>
+                <span>Every Bed</span>
+                <span>
+                  <span className="rb-highlight-box">VERIFIED.</span>
+                </span>
+                <span>Every Night.</span>
+              </h1>
 
               <p style={{ margin: 0, maxWidth: "46ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
                 Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.

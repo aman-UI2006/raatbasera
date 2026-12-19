@@ -571,11 +571,21 @@ a:hover {
 
 .rb-van-wrap {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.rb-van-radar-ring {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(29, 78, 216, 0.48);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.14) 0%, rgba(59, 130, 246, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .rb-van-heading-ring {
@@ -592,9 +602,9 @@ a:hover {
 
 .rb-van-nav-cone {
   position: absolute;
-  top: -2px;
-  width: 30px;
-  height: 30px;
+  top: -1px;
+  width: 26px;
+  height: 26px;
   background: radial-gradient(
     circle at 50% 100%,
     rgba(29, 78, 216, 0.34) 0%,
@@ -608,17 +618,17 @@ a:hover {
   position: relative;
   width: 0;
   height: 0;
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
-  border-bottom: 9px solid #1d4ed8;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 8px solid #1d4ed8;
   transform: translateY(-2px);
 }
 
 .rb-van-marker {
   position: relative;
   z-index: 2;
-  width: 50px;
-  height: 50px;
+  width: 42px;
+  height: 42px;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -629,36 +639,51 @@ a:hover {
 }
 
 .rb-van-pin-img {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.44));
+  filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.45));
   pointer-events: none;
   user-select: none;
   transition: transform 180ms ease, filter 180ms ease;
 }
 
 .rb-van-marker--selected .rb-van-pin-img {
-  filter: drop-shadow(0 3px 7px rgba(29, 78, 216, 0.62));
+  filter: drop-shadow(0 3px 7px rgba(29, 78, 216, 0.65));
 }
 
 .rb-van-tag {
   position: absolute;
-  left: -2px;
-  bottom: -2px;
-  padding: 1px 5px;
+  left: -3px;
+  bottom: -3px;
+  padding: 1px 4px;
   border-radius: 4px;
   border: 1.5px solid #ffffff;
   background: #0f172a;
   color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   z-index: 3;
   pointer-events: none;
+}
+
+.rb-shelter-num-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
 }
 
 .rb-van-pulse {

@@ -17,6 +17,7 @@ import {
   SIMULATED_VANS_INITIAL,
   TILE_ATTRIBUTION,
   TILE_URL,
+  haversineKm,
   isWithinDelhiNcr,
   matchesShelterFilter,
   pickNearestShelterForPoint,
@@ -40,7 +41,107 @@ function formatTimeFromEpoch(epochSec) {
   return new Date(epochSec * 1000).toLocaleTimeString();
 }
 
-export function getAccuracyTier(accuracyMeters) {
+export function getShelterDisplayNumber(shelterId, fallbackIndex) {
+  const digits = String(shelterId || "").replace(/\D/g, "");
+  const num = Number.parseInt(digits, 10);
+  return Number.isFinite(num) && num > 0 ? num : fallbackIndex + 1;
+}
+
+function computeScatterLayout(shelters, zoomLevel) {
+  if (!shelters || shelters.length === 0) {
+    return { items: [], zones: [] };
+  }
+
+  const ordered = [...shelters]
+    .sort((a, b) => String(a.shelter_id).localeCompare(String(b.shelter_id)))
+    .map((s, idx) => ({
+      shelter: s,
+      badgeNum: getShelterDisplayNumber(s.shelter_id, idx),
+    }));
+
+  // Tight clustering threshold scales inversely with zoom so clustered pins separate at overview zoom
+  const clusterRadiusKm = Math.max(0.18, 2.2 * Math.pow(2, 12 - (zoomLevel || 12)));
+  const visited = new Set();
+  const clusters = [];
+
+  for (let i = 0; i < ordered.length; i += 1) {
+    const seed = ordered[i];
+    if (visited.has(seed.shelter.shelter_id)) continue;
+    visited.add(seed.shelter.shelter_id);
+    const group = [seed];
+    const queue = [seed];
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      for (let j = 0; j < ordered.length; j += 1) {
+        const cand = ordered[j];
+        if (visited.has(cand.shelter.shelter_id)) continue;
+        const dKm = haversineKm(
+          cur.shelter.lat,
+          cur.shelter.lng,
+          cand.shelter.lat,
+          cand.shelter.lng
+        );
+        if (dKm <= clusterRadiusKm) {
+          visited.add(cand.shelter.shelter_id);
+          group.push(cand);
+          queue.push(cand);
+        }
+      }
+    }
+    clusters.push(group);
+  }
+
+  const spreadDeg = Math.min(0.018, Math.max(0.0014, 0.0072 * Math.pow(2, 12 - (zoomLevel || 12))));
+  const items = [];
+  const zones = [];
+
+  clusters.forEach((group) => {
+    if (group.length === 1) {
+      const only = group[0];
+      items.push({
+        ...only,
+        displayLat: only.shelter.lat,
+        displayLng: only.shelter.lng,
+        scattered: false,
+      });
+      return;
+    }
+
+    const centerLat =
+      group.reduce((acc, g) => acc + Number(g.shelter.lat), 0) / group.length;
+    const centerLng =
+      group.reduce((acc, g) => acc + Number(g.shelter.lng), 0) / group.length;
+
+    let maxDistKm = 0;
+    group.forEach((entry, idx) => {
+      const angle = (2 * Math.PI * idx) / group.length - Math.PI / 4;
+      const dLat = Math.sin(angle) * spreadDeg;
+      const dLng = (Math.cos(angle) * spreadDeg) / Math.max(0.5, Math.cos((centerLat * Math.PI) / 180));
+      const displayLat = Number((centerLat + dLat).toFixed(6));
+      const displayLng = Number((centerLng + dLng).toFixed(6));
+      const radialKm = haversineKm(centerLat, centerLng, displayLat, displayLng);
+      if (radialKm > maxDistKm) maxDistKm = radialKm;
+      items.push({
+        ...entry,
+        displayLat,
+        displayLng,
+        scattered: true,
+      });
+    });
+
+    zones.push({
+      centerLat,
+      centerLng,
+      radiusMeters: Math.max(450, Math.round((maxDistKm + 0.45) * 1000)),
+      count: group.length,
+    });
+  });
+
+  return { items, zones };
+}
+
+function getAccuracyTier(accuracyMeters) {
   const acc = Number(accuracyMeters);
   if (!Number.isFinite(acc) || acc <= 0) return "approximate";
   if (acc <= 100) return "street";
@@ -92,6 +193,7 @@ export default function MapPage() {
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [selectedShelterId, setSelectedShelterId] = useState(null);
+  const [mapZoom, setMapZoom] = useState(() => (isLiveUnlinked ? NEUTRAL_FALLBACK_CENTER.zoom : 12));
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -301,6 +403,9 @@ export default function MapPage() {
     map.on("click", (e) => {
       manualPinHandlerRef.current?.(e.latlng.lat, e.latlng.lng);
     });
+    map.on("zoomend", () => {
+      setMapZoom(map.getZoom());
+    });
 
     mapInstanceRef.current = map;
     vanLoopLayerRef.current = loopLayer;
@@ -329,7 +434,28 @@ export default function MapPage() {
     }
   }, [origin.lat, origin.lng]);
 
-  // Render origin, shelters, ambient simulated vans, and the single active route polyline
+  const scatterLayout = useMemo(
+    () => computeScatterLayout(rankedShelters, mapZoom),
+    [rankedShelters, mapZoom]
+  );
+
+  const displayCoordByShelterId = useMemo(() => {
+    const map = new Map();
+    scatterLayout.items.forEach((item) => {
+      map.set(item.shelter.shelter_id, [item.displayLat, item.displayLng]);
+    });
+    return map;
+  }, [scatterLayout]);
+
+  const badgeNumByShelterId = useMemo(() => {
+    const map = new Map();
+    scatterLayout.items.forEach((item) => {
+      map.set(item.shelter.shelter_id, item.badgeNum);
+    });
+    return map;
+  }, [scatterLayout]);
+
+  // Render origin, circled dispatch zone, scattered shelter pins with leader lines, and origin route
   useEffect(() => {
     const map = mapInstanceRef.current;
     const layer = markersLayerRef.current;
@@ -375,14 +501,31 @@ export default function MapPage() {
       return;
     }
 
+    // Circled dispatch zone around clustered shelters so overlapping pins stay clearly grouped
+    scatterLayout.zones.forEach((zone) => {
+      L.circle([zone.centerLat, zone.centerLng], {
+        radius: zone.radiusMeters,
+        color: "#1d4ed8",
+        fillColor: "#3b82f6",
+        fillOpacity: 0.06,
+        weight: 1.5,
+        dashArray: "5 5",
+        interactive: false,
+      }).addTo(layer);
+    });
+
     // Origin -> active shelter dashed line when no van is selected
     if (!fleet.selectedVanId && activeRouteShelter) {
       const routeMeta =
         SHELTER_STATUS_MAP[activeRouteShelter.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
+      const targetCoords = displayCoordByShelterId.get(activeRouteShelter.shelter_id) || [
+        activeRouteShelter.lat,
+        activeRouteShelter.lng,
+      ];
       L.polyline(
         [
           [origin.lat, origin.lng],
-          [activeRouteShelter.lat, activeRouteShelter.lng],
+          targetCoords,
         ],
         {
           color: routeMeta.markerHex,
@@ -395,21 +538,47 @@ export default function MapPage() {
 
     const highlightedId = vanNearest?.shelter?.shelter_id || activeRouteShelter?.shelter_id || null;
 
-    rankedShelters.forEach((s) => {
+    scatterLayout.items.forEach(({ shelter: s, badgeNum, displayLat, displayLng, scattered }) => {
       const styleMeta = SHELTER_STATUS_MAP[s.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
       const isHighlighted = highlightedId === s.shelter_id;
+
+      if (scattered) {
+        L.polyline(
+          [
+            [s.lat, s.lng],
+            [displayLat, displayLng],
+          ],
+          {
+            color: styleMeta.markerHex,
+            weight: 1.5,
+            dashArray: "2 4",
+            opacity: 0.7,
+            interactive: false,
+          }
+        ).addTo(layer);
+
+        L.circleMarker([s.lat, s.lng], {
+          radius: 3,
+          color: "#ffffff",
+          fillColor: styleMeta.markerHex,
+          fillOpacity: 0.95,
+          weight: 1.2,
+          interactive: false,
+        }).addTo(layer);
+      }
+
       const icon = L.divIcon({
         className: "",
         iconSize: [48, 48],
         iconAnchor: [24, 24],
         popupAnchor: [0, -22],
         html: `
-          <div class="rb-shelter-marker ${isHighlighted ? "rb-shelter-marker--active" : ""}" style="border-color:${styleMeta.markerHex};">
+          <div class="rb-shelter-marker ${isHighlighted ? "rb-shelter-marker--active" : ""}" style="border-color:${styleMeta.markerHex};" title="#${badgeNum} ${escapeHtml(s.shelter_id)}: ${Number(s.available_beds)}/${Number(s.total_beds)} beds open">
             <span class="rb-shelter-pin-frame">
               <img src="/visuals/rb-shelter-pin.png" alt="" class="rb-shelter-pin-img" />
             </span>
             <span class="rb-shelter-count-badge" style="background:${styleMeta.markerHex};">
-              ${Number(s.available_beds)}
+              ${badgeNum}
             </span>
           </div>
         `,
@@ -417,7 +586,7 @@ export default function MapPage() {
 
       const popupHtml = `
         <div style="min-width:205px;font-family:sans-serif;font-size:13px;">
-          <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(s.name)}</div>
+          <div style="font-weight:700;margin-bottom:4px;">#${badgeNum} · ${escapeHtml(s.name)}</div>
           <div style="margin-bottom:4px;">Status: <strong>${escapeHtml(styleMeta.label)}</strong></div>
           <div style="margin-bottom:4px;">Open Beds: <strong>${s.available_beds}/${s.total_beds}</strong></div>
           <div style="margin-bottom:4px;">Distance: <strong>${s.displayDistanceKm} km (${escapeHtml(
@@ -432,7 +601,7 @@ export default function MapPage() {
         </div>
       `;
 
-      const marker = L.marker([s.lat, s.lng], { icon }).bindPopup(popupHtml);
+      const marker = L.marker([displayLat, displayLng], { icon }).bindPopup(popupHtml);
       marker.on("click", () => {
         fleet.clearSelectedVan();
         setSelectedShelterId(s.shelter_id);
@@ -464,6 +633,8 @@ export default function MapPage() {
     fleet.clearSelectedVan,
     vanNearest?.shelter?.shelter_id,
     rankedShelters,
+    scatterLayout,
+    displayCoordByShelterId,
     activeRouteShelter,
     origin,
     originMode,
@@ -500,8 +671,12 @@ export default function MapPage() {
 
     const routeMeta =
       SHELTER_STATUS_MAP[vanNearest.shelter.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
+    const targetCoords = displayCoordByShelterId.get(vanNearest.shelter.shelter_id) || [
+      vanNearest.shelter.lat,
+      vanNearest.shelter.lng,
+    ];
     L.polyline(
-      [fleet.selectedVan.position, [vanNearest.shelter.lat, vanNearest.shelter.lng]],
+      [fleet.selectedVan.position, targetCoords],
       {
         color: routeMeta.markerHex,
         weight: 3,
@@ -515,9 +690,9 @@ export default function MapPage() {
         )}`
       )
       .addTo(routeLayer);
-  }, [isLiveUnlinked, fleetEnabled, fleet.selectedVan, vanNearest]);
+  }, [isLiveUnlinked, fleetEnabled, fleet.selectedVan, vanNearest, displayCoordByShelterId]);
 
-  // Persistent GPU-gliding markers for ambient simulated patrol vans
+  // Persistent GPU-gliding 3D markers for ambient simulated patrol vans
   useEffect(() => {
     const vanLayer = vanLayerRef.current;
     if (!vanLayer) return;
@@ -531,7 +706,8 @@ export default function MapPage() {
     fleet.vans.forEach((van) => {
       const isVanSelected = fleet.selectedVanId === van.id;
       const heading = Number(van.headingDeg || 0);
-      const flipX = heading > 180 ? -1 : 1;
+      // 3D van artwork faces bottom-left (West); mirror horizontally when heading East (<= 180)
+      const flipX = heading <= 180 ? -1 : 1;
       const existing = vanMarkersRef.current.get(van.id);
 
       if (existing) {
@@ -560,17 +736,18 @@ export default function MapPage() {
 
       const vanIcon = L.divIcon({
         className: "rb-van-leaflet-icon",
-        iconSize: [54, 54],
-        iconAnchor: [27, 27],
+        iconSize: [44, 44],
+        iconAnchor: [22, 22],
         html: `
           <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
+            <div class="rb-van-radar-ring"></div>
             <div class="rb-van-pulse" style="display:${isVanSelected ? "block" : "none"};"></div>
             <div class="rb-van-heading-ring" style="transform:rotate(${heading}deg);">
               <span class="rb-van-nav-cone"></span>
               <span class="rb-van-chevron"></span>
             </div>
             <div class="rb-van-marker ${isVanSelected ? "rb-van-marker--selected" : ""}">
-              <img src="/visuals/rb-van-pin.png" alt="" class="rb-van-pin-img" style="transform:scaleX(${flipX});" />
+              <img src="/visuals/rb-van-radar-3d.png" alt="" class="rb-van-pin-img" style="transform:scaleX(${flipX});" />
             </div>
             <span class="rb-van-tag">${escapeHtml(van.shortCode)}</span>
           </div>
@@ -1146,10 +1323,15 @@ export default function MapPage() {
                 {!loading && filteredShelters.length === 0 && (
                   <p className="rb-muted">No shelters match the selected filter.</p>
                 )}
-                {filteredShelters.map((s) => {
+                {filteredShelters.map((s, idx) => {
                   const isHighlighted =
                     (vanNearest?.shelter?.shelter_id || activeRouteShelter?.shelter_id) ===
                     s.shelter_id;
+                  const badgeNum =
+                    badgeNumByShelterId.get(s.shelter_id) ??
+                    getShelterDisplayNumber(s.shelter_id, idx);
+                  const styleMeta =
+                    SHELTER_STATUS_MAP[s.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
                   return (
                     <div
                       key={s.shelter_id}
@@ -1165,6 +1347,12 @@ export default function MapPage() {
                     >
                       <div className="rb-row" style={{ justifyContent: "space-between" }}>
                         <div>
+                          <span
+                            className="rb-shelter-num-pill"
+                            style={{ background: styleMeta.markerHex }}
+                          >
+                            {badgeNum}
+                          </span>
                           <span className="rb-eyebrow" style={{ marginRight: "6px" }}>
                             {s.shelter_id}
                           </span>

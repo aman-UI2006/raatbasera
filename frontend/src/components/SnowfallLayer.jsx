@@ -31,6 +31,12 @@ const FLAKES = [
   { id: 18, left: "89%", size: 16, kind: "sparkle", shade: "amber", tier: "mid", duration: "17.2s", delay: "-12.5s", drift: "-18px", spin: "195deg" },
   { id: 19, left: "93%", size: 21, kind: "crystal", shade: "cobalt", tier: "mid", duration: "19.2s", delay: "-4.5s", drift: "19px", spin: "-175deg" },
   { id: 20, left: "96%", size: 29, kind: "crystal", shade: "glacier", tier: "near", duration: "13.8s", delay: "-9.5s", drift: "-22px", spin: "160deg" },
+  { id: 21, left: "2%", size: 17, kind: "sparkle", shade: "amber", tier: "near", duration: "13.2s", delay: "-2.5s", drift: "16px", spin: "210deg" },
+  { id: 22, left: "16%", size: 24, kind: "crystal", shade: "glacier", tier: "near", duration: "14.4s", delay: "-8.2s", drift: "-18px", spin: "-165deg" },
+  { id: 23, left: "41%", size: 19, kind: "sparkle", shade: "cobalt", tier: "near", duration: "12.8s", delay: "-5.8s", drift: "20px", spin: "195deg" },
+  { id: 24, left: "57%", size: 16, kind: "sparkle", shade: "indigo", tier: "mid", duration: "15.6s", delay: "-10.4s", drift: "-16px", spin: "-210deg" },
+  { id: 25, left: "78%", size: 25, kind: "crystal", shade: "amber", tier: "near", duration: "13.6s", delay: "-4.2s", drift: "22px", spin: "170deg" },
+  { id: 26, left: "98%", size: 18, kind: "sparkle", shade: "glacier", tier: "near", duration: "12.5s", delay: "-7.1s", drift: "-18px", spin: "-195deg" },
 ];
 
 const ARM_ANGLES = [0, 60, 120, 180, 240, 300];
@@ -105,10 +111,13 @@ export default function SnowfallLayer() {
   if (reducedMotion) return null;
 
   const isMapRoute = location.pathname === "/map";
+  const isLoginRoute = location.pathname === "/login";
 
   return (
     <div
       className={`rb-global-snow ${isMapRoute ? "rb-global-snow--subtle" : ""} ${
+        isLoginRoute ? "rb-global-snow--login" : ""
+      } ${
         tabHidden ? "rb-global-snow--paused" : ""
       }`.trim()}
       aria-hidden="true"

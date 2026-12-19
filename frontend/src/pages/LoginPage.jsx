@@ -194,7 +194,13 @@ export default function LoginPage() {
 
       <div className="rb-login-editorial">
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
-          <div className="rb-snow-field" aria-hidden="true" />
+          <div className="rb-snow-field" aria-hidden="true">
+            <span className="rb-hero-sparkle rb-hero-sparkle--1" />
+            <span className="rb-hero-sparkle rb-hero-sparkle--2" />
+            <span className="rb-hero-sparkle rb-hero-sparkle--3" />
+            <span className="rb-hero-sparkle rb-hero-sparkle--4" />
+            <span className="rb-hero-sparkle rb-hero-sparkle--5" />
+          </div>
           <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between", alignItems: "center" }}>
             <div className="rb-header-brand">
               <WinterRescueEmblem size={64} />
@@ -209,7 +215,7 @@ export default function LoginPage() {
           </div>
 
           <div className="rb-hero-split">
-            <div>
+            <div className="rb-hero-left-col">
               <div className="rb-hero-title-row">
                 <h1 className="rb-hero-title rb-hero-stacked">
                   <span>Every Bed</span>
@@ -230,9 +236,16 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <p style={{ margin: 0, maxWidth: "46ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
-                Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
-              </p>
+              <div className="rb-hero-copy-block">
+                <p className="rb-hero-subtitle">
+                  Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
+                </p>
+                <div className="rb-trust-pills" aria-label="Core dispatch guarantees">
+                  <span className="rb-trust-pill">Atomic Bed Locks</span>
+                  <span className="rb-trust-pill">2-Hr Heartbeat Guard</span>
+                  <span className="rb-trust-pill">Step Functions Auto-Release</span>
+                </div>
+              </div>
             </div>
 
             <section

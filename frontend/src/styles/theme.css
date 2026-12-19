@@ -245,7 +245,7 @@ a:hover {
 }
 
 .rb-block-grid {
-  background-color: var(--frost-surface);
+  background-color: rgba(247, 251, 255, 0.88);
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
@@ -1109,21 +1109,42 @@ a:hover {
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
 }
 
+.rb-hero-left-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.rb-hero-copy-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rb-hero-subtitle {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
 .rb-bilingual-lockup--headline {
-  margin-top: 4px;
-  padding: 10px 16px;
-  box-shadow: 4px 4px 0 var(--offset-shadow);
+  margin-top: 6px;
+  padding: 15px 24px;
+  box-shadow: 5px 5px 0 var(--offset-shadow);
 }
 
 .rb-bilingual-lockup--headline .rb-bilingual-hi {
-  font-size: 22px;
+  font-size: 28px;
 }
 
 .rb-bilingual-lockup--headline .rb-bilingual-en {
-  font-size: 12px;
+  font-size: 14px;
   letter-spacing: 0.16em;
-  padding-top: 4px;
-  margin-top: 4px;
+  padding-top: 5px;
+  margin-top: 5px;
 }
 
 .rb-bilingual-lockup:hover {
@@ -1183,7 +1204,7 @@ a:hover {
 .rb-grid-backdrop {
   position: relative;
   overflow: hidden;
-  background-color: var(--frost-surface);
+  background-color: rgba(247, 251, 255, 0.88);
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
@@ -1416,21 +1437,84 @@ a:hover {
 
 .rb-snow-field::before {
   background-image:
-    radial-gradient(2px 2px at 22px 28px, rgba(59, 130, 246, 0.34) 60%, transparent 100%),
-    radial-gradient(2.5px 2.5px at 84px 72px, rgba(148, 163, 184, 0.42) 60%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 142px 46px, rgba(59, 130, 246, 0.28) 60%, transparent 100%);
-  background-size: 180px 140px;
-  opacity: 0.55;
-  animation: rbSnowDriftA 14s linear infinite;
+    radial-gradient(2.5px 2.5px at 22px 28px, rgba(59, 130, 246, 0.45) 60%, transparent 100%),
+    radial-gradient(3px 3px at 84px 72px, rgba(14, 165, 233, 0.48) 60%, transparent 100%),
+    radial-gradient(2px 2px at 142px 46px, rgba(217, 119, 6, 0.38) 60%, transparent 100%),
+    radial-gradient(2px 2px at 56px 112px, rgba(67, 56, 202, 0.36) 60%, transparent 100%);
+  background-size: 170px 135px;
+  opacity: 0.72;
+  animation: rbSnowDriftA 11s linear infinite;
 }
 
 .rb-snow-field::after {
   background-image:
-    radial-gradient(1.5px 1.5px at 54px 36px, rgba(100, 116, 139, 0.34) 60%, transparent 100%),
-    radial-gradient(2px 2px at 128px 98px, rgba(37, 99, 235, 0.24) 60%, transparent 100%);
-  background-size: 210px 160px;
-  opacity: 0.4;
-  animation: rbSnowDriftB 20s linear infinite;
+    radial-gradient(2px 2px at 44px 36px, rgba(100, 116, 139, 0.44) 60%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 128px 98px, rgba(37, 99, 235, 0.38) 60%, transparent 100%),
+    radial-gradient(2px 2px at 168px 24px, rgba(217, 119, 6, 0.34) 60%, transparent 100%);
+  background-size: 195px 150px;
+  opacity: 0.58;
+  animation: rbSnowDriftB 15.5s linear infinite;
+}
+
+.rb-hero-sparkle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(254, 243, 199, 0.95) 0%, rgba(59, 130, 246, 0.55) 45%, transparent 72%);
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  will-change: transform, opacity;
+  animation: rbSparkleTwinkle 2.8s ease-in-out infinite;
+}
+
+.rb-hero-sparkle--1 {
+  top: 14%;
+  left: 48%;
+  animation-delay: 0s;
+}
+
+.rb-hero-sparkle--2 {
+  top: 24%;
+  right: 6%;
+  width: 16px;
+  height: 16px;
+  animation-delay: 0.7s;
+}
+
+.rb-hero-sparkle--3 {
+  top: 52%;
+  left: 44%;
+  width: 12px;
+  height: 12px;
+  animation-delay: 1.4s;
+}
+
+.rb-hero-sparkle--4 {
+  bottom: 22%;
+  left: 28%;
+  width: 15px;
+  height: 15px;
+  animation-delay: 2.0s;
+}
+
+.rb-hero-sparkle--5 {
+  top: 12%;
+  left: 72%;
+  width: 13px;
+  height: 13px;
+  animation-delay: 1.1s;
+}
+
+@keyframes rbSparkleTwinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate3d(0, 0, 0) scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate3d(0, -3px, 0) scale(1.18) rotate(22deg);
+  }
 }
 
 @keyframes rbSnowDriftA {
@@ -1646,6 +1730,18 @@ a:hover {
   --flake-opacity: 0.62;
 }
 
+.rb-global-snow--login .rb-flake--far {
+  --flake-opacity: 0.48;
+}
+
+.rb-global-snow--login .rb-flake--mid {
+  --flake-opacity: 0.68;
+}
+
+.rb-global-snow--login .rb-flake--near {
+  --flake-opacity: 0.88;
+}
+
 @keyframes rbFlakeFall {
   0% {
     opacity: 0;
@@ -1705,6 +1801,7 @@ a:hover {
   .rb-snow-field,
   .rb-snow-field::before,
   .rb-snow-field::after,
+  .rb-hero-sparkle,
   .rb-global-snow,
   .rb-flake,
   .rb-van-pulse {

@@ -960,17 +960,19 @@ a:hover {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  max-width: 1120px;
+  justify-content: flex-start;
+  max-width: min(1280px, 92vw);
   margin: 0 auto;
-  padding: 12px 20px;
-  gap: 10px;
+  padding: 14px 20px 28px;
+  gap: 20px;
 }
 
 .rb-login-editorial {
+  min-height: calc(100vh - 28px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: center;
+  gap: 14px;
 }
 
 .rb-hero-lower-rule {
@@ -1033,14 +1035,18 @@ a:hover {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  gap: 20px;
+  grid-template-columns: 1.04fr 0.96fr;
+  gap: 28px;
   align-items: stretch;
 }
 
 @media (max-width: 900px) {
+  .rb-login-editorial {
+    min-height: auto;
+  }
   .rb-hero-split {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
 }
 
@@ -1155,11 +1161,11 @@ a:hover {
 .rb-auth-dock {
   border: 2px solid var(--offset-shadow);
   box-shadow: 4px 4px 0 var(--offset-shadow);
-  padding: 13px 16px;
+  padding: 16px 22px;
 }
 
 .rb-auth-dock .rb-card-header {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .rb-auth-grid {
@@ -1184,12 +1190,12 @@ a:hover {
   background-size: 24px 24px;
   border: 2px solid var(--offset-shadow);
   border-radius: var(--radius-md);
-  padding: 16px 20px;
+  padding: 20px 24px;
   box-shadow: 5px 5px 0 var(--offset-shadow);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 11px;
+  gap: 14px;
 }
 
 .rb-hero-stacked {
@@ -1383,6 +1389,8 @@ a:hover {
   border: 2px solid var(--offset-shadow);
   box-shadow: 4px 4px 0 var(--offset-shadow);
   background: var(--bg-surface);
+  margin-top: 4px;
+  padding: 14px 20px;
 }
 
 /* Chilled Winter Snow Overlay (GPU-composited transform + opacity only) */

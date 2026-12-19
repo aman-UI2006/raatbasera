@@ -130,24 +130,68 @@ export const SIMULATED_VANS_INITIAL = [
     id: "van-1",
     label: "Van #1 (North Ring)",
     position: [28.6695, 77.211],
-    headingDeg: 95,
-    speedKmh: 28,
+    patrolWaypoints: [
+      [28.6695, 77.211],
+      [28.6635, 77.2295],
+    ],
+    headingDeg: 108,
+    speedKmh: 22,
   },
   {
     id: "van-2",
     label: "Van #2 (Central Ridge)",
     position: [28.6289, 77.2065],
-    headingDeg: 40,
-    speedKmh: 26,
+    patrolWaypoints: [
+      [28.6289, 77.2065],
+      [28.647, 77.2225],
+    ],
+    headingDeg: 38,
+    speedKmh: 20,
   },
   {
     id: "van-3",
     label: "Van #3 (Yamuna East)",
-    position: [28.6095, 77.274],
-    headingDeg: 185,
-    speedKmh: 30,
+    position: [28.6135, 77.272],
+    patrolWaypoints: [
+      [28.6135, 77.272],
+      [28.6435, 77.295],
+    ],
+    headingDeg: 34,
+    speedKmh: 24,
+  },
+  {
+    id: "van-4",
+    label: "Van #4 (South Ring)",
+    position: [28.575, 77.216],
+    patrolWaypoints: [
+      [28.575, 77.216],
+      [28.591, 77.251],
+    ],
+    headingDeg: 62,
+    speedKmh: 22,
   },
 ];
+
+export function pickNearestShelterForPoint(shelters, lat, lng) {
+  const list = shelters || [];
+  if (list.length === 0) return null;
+
+  let nearest = null;
+  let nearestDist = Infinity;
+  for (const s of list) {
+    const d = haversineKm(lat, lng, s.lat, s.lng);
+    if (d < nearestDist) {
+      nearest = s;
+      nearestDist = d;
+    }
+  }
+  if (!nearest) return null;
+
+  const distanceKm = Number(nearestDist.toFixed(2));
+  const bearing = computeBearing(lat, lng, nearest.lat, nearest.lng);
+  const etaBand = estimatePatrolEtaBand(distanceKm);
+  return { shelter: nearest, distanceKm, bearing, etaBand };
+}
 
 export function scoreShelterForFleet(shelter, lat, lng, preferredZone = null) {
   const distanceKm = haversineKm(lat, lng, shelter.lat, shelter.lng);

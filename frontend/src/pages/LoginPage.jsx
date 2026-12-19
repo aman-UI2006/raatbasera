@@ -307,12 +307,6 @@ export default function LoginPage() {
             >
               Sign In as Shelter Warden
             </Button>
-            <Button
-              disabled={busy}
-              onClick={() => handleSandboxSignIn("volunteer1", "/war-room")}
-            >
-              Launch Race-Condition War Room
-            </Button>
             <p className="rb-muted" style={{ margin: "6px 0 0", fontSize: "12px" }}>
               Sandbox roles enforce real HTTP API JWT checks and DynamoDB atomic locking.
             </p>

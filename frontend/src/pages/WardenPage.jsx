@@ -501,9 +501,16 @@ export default function WardenPage() {
       </Card>
 
       <Card
+        className="rb-sticker-host"
         title={`Live Bed Grid (${selectedShelterId})`}
         subtitle="Symbolic bed state refreshed on poll (4s) and immediately upon check-in (pickup codes stay hidden)"
       >
+        <img
+          src="/visuals/rb-blankets.png"
+          alt=""
+          aria-hidden="true"
+          className="rb-pixel-sticker rb-pixel-sticker--tr"
+        />
         {beds.length === 0 ? (
           <p className="rb-muted" style={{ margin: 0 }}>
             Loading bed statuses...

@@ -155,7 +155,7 @@ export default function LoginPage() {
       )}
 
       <div className="rb-login-editorial">
-        <aside className="rb-grid-backdrop">
+        <aside className="rb-grid-backdrop rb-sticker-host">
           <div>
             <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "18px" }}>
               <div className="rb-row">
@@ -187,12 +187,19 @@ export default function LoginPage() {
             style={{
               borderTop: "1px solid var(--border)",
               paddingTop: "12px",
+              paddingRight: "76px",
               fontSize: "12px",
               color: "var(--text-muted)",
             }}
           >
             Volunteers self-register via email OTP and start on an unlinked real-location prototype map with opt-in simulation fixtures; Warden accounts are admin-provisioned.
           </div>
+          <img
+            src="/visuals/rb-lantern.png"
+            alt=""
+            aria-hidden="true"
+            className="rb-pixel-sticker rb-pixel-sticker--br"
+          />
         </aside>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>

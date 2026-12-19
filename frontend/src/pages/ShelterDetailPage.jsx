@@ -407,25 +407,6 @@ export default function ShelterDetailPage() {
           <p className="rb-muted">Loading 12-bed grid...</p>
         ) : (
           <div className="rb-seatmap-bay">
-            <div className="rb-bay-header">
-              <svg viewBox="0 0 460 36" fill="none" aria-hidden="true">
-                <path
-                  d="M24 28 C145 6, 315 6, 436 28"
-                  stroke="#94a3b8"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M52 32 C160 14, 300 14, 408 32"
-                  stroke="#cbd5e1"
-                  strokeWidth="1.5"
-                  strokeDasharray="5 5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className="rb-bay-label">Shelter Bay / Check-In Desk</div>
-            </div>
-
             {ZONES.map((zone) => {
               const zoneBeds = beds.filter((b) => b.zone === zone.key);
               const openInZone = zoneBeds.filter((b) => b.status === "AVAILABLE").length;

@@ -887,7 +887,15 @@ export default function MapPage() {
 
         <div className="rb-grid-map">
           <div>
-            <div ref={mapContainerRef} className="rb-map-box" />
+            <div className="rb-sticker-host">
+              <div ref={mapContainerRef} className="rb-map-box" />
+              <img
+                src="/visuals/rb-van-sticker.png"
+                alt=""
+                aria-hidden="true"
+                className="rb-pixel-sticker rb-pixel-sticker--tr"
+              />
+            </div>
 
             {!isLiveUnlinked && fleet.selectedVan && vanNearest?.shelter && (
               <div className="rb-map-sheet" role="region" aria-label="Selected simulated van route">

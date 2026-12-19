@@ -7,7 +7,9 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import { ListenGuideButton } from "../components/PageGuideBar.jsx";
 import { UnlinkedMapIllustration } from "../components/Visuals.jsx";
+import { useGuideSpeech } from "../utils/guideSpeech.js";
 import {
   DEFAULT_CENTER,
   DELHI_NCR_PRESETS,
@@ -49,10 +51,6 @@ export default function MapPage() {
     signOut,
   } = useAuth();
   const fleetEnabled = isSimulationMode || authMode === "sandbox";
-  const speechSupported =
-    typeof window !== "undefined" &&
-    "speechSynthesis" in window &&
-    typeof window.SpeechSynthesisUtterance === "function";
 
   const [selectedPreset, setSelectedPreset] = useState(() =>
     isLiveUnlinked ? "" : DELHI_NCR_PRESETS[0].id
@@ -87,9 +85,6 @@ export default function MapPage() {
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [selectedShelterId, setSelectedShelterId] = useState(null);
   const [unverifiedBannerDismissed, setUnverifiedBannerDismissed] = useState(false);
-  const [isSpeakingGuide, setIsSpeakingGuide] = useState(false);
-  const [guideCaptionIdx, setGuideCaptionIdx] = useState(null);
-  const speechSessionRef = useRef(0);
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -224,67 +219,44 @@ export default function MapPage() {
     !isLiveUnlinked && !loading && rankedShelters.length > 0 && verifiedCount === 0
   );
 
-  const guideCaptions = useMemo(
+  const guideSteps = useMemo(
     () => [
-      "(a) This map shows live Delhi-NCR shelter statuses (Verified, Unverified, or Full) and simulated patrol vans.",
-      "(b) Shelters show Unverified when no Warden capacity heartbeat arrived within 2 hours, blocking new bed holds.",
+      {
+        caption:
+          "(a) Map Overview: Live Delhi-NCR shelter statuses (Verified, Unverified, Full) and simulated patrol vans.",
+        spokenText:
+          "Welcome to the RaatBasera dispatch map. Here you can view live Delhi N C R shelter statuses—Verified in green, Unverified in amber, or Full—alongside simulated patrol vans.",
+      },
+      {
+        caption:
+          "(b) Why Unverified: Shelters turn Unverified after >2h without a Warden heartbeat, blocking new holds.",
+        spokenText:
+          "Right now, all shelters are marked Unverified because no Warden capacity heartbeat has arrived in more than two hours. This safety check prevents vans from locking beds at stale locations.",
+      },
       isWarden || authMode === "sandbox"
-        ? "(c) Open Warden Console as a Warden, or switch to the Warden sandbox on Sign In, and tap Confirm Open (2-Hr Heartbeat)."
-        : "(c) A provisioned Warden must confirm capacity in Warden Console (<2h heartbeat) before beds can be held.",
+        ? {
+            caption:
+              "(c) Next Step: Open Warden Console as a Warden (or switch to Warden sandbox) and tap Confirm Open (2-Hr Heartbeat).",
+            spokenText:
+              "To test atomic bed holds, open the Warden Console—or switch to the Shelter Warden sandbox account—and tap Confirm Open to send a fresh two-hour heartbeat.",
+          }
+        : {
+            caption:
+              "(c) Next Step: A provisioned Warden must confirm shelter capacity (<2h heartbeat) in Warden Console.",
+            spokenText:
+              "To unlock bed holds on a live account, an authorized shelter Warden needs to confirm capacity in their Warden Console with a fresh two-hour heartbeat.",
+          },
     ],
     [authMode, isWarden]
   );
 
-  const stopGuideSpeech = useCallback(() => {
-    speechSessionRef.current += 1;
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-    setIsSpeakingGuide(false);
-    setGuideCaptionIdx(null);
-  }, []);
-
-  const handleToggleGuideSpeech = useCallback(() => {
-    if (!speechSupported) return;
-    if (isSpeakingGuide) {
-      stopGuideSpeech();
-      return;
-    }
-
-    const sessionId = speechSessionRef.current + 1;
-    speechSessionRef.current = sessionId;
-    window.speechSynthesis.cancel();
-    setIsSpeakingGuide(true);
-
-    const speakStep = (stepIdx) => {
-      if (speechSessionRef.current !== sessionId || stepIdx >= guideCaptions.length) {
-        if (speechSessionRef.current === sessionId) {
-          setIsSpeakingGuide(false);
-          setGuideCaptionIdx(null);
-        }
-        return;
-      }
-
-      const utterance = new window.SpeechSynthesisUtterance(guideCaptions[stepIdx]);
-      utterance.rate = 1;
-      utterance.onstart = () => {
-        if (speechSessionRef.current === sessionId) {
-          setGuideCaptionIdx(stepIdx);
-        }
-      };
-      utterance.onend = () => speakStep(stepIdx + 1);
-      utterance.onerror = () => {
-        if (speechSessionRef.current === sessionId) {
-          setIsSpeakingGuide(false);
-          setGuideCaptionIdx(null);
-        }
-      };
-      setGuideCaptionIdx(stepIdx);
-      window.speechSynthesis.speak(utterance);
-    };
-
-    speakStep(0);
-  }, [guideCaptions, isSpeakingGuide, speechSupported, stopGuideSpeech]);
+  const {
+    speechSupported,
+    isSpeaking: isSpeakingGuide,
+    activeStepIdx: guideCaptionIdx,
+    toggle: toggleGuideSpeech,
+    stop: stopGuideSpeech,
+  } = useGuideSpeech(guideSteps);
 
   useEffect(() => {
     if (verifiedCount > 0) {
@@ -294,15 +266,6 @@ export default function MapPage() {
       stopGuideSpeech();
     }
   }, [allSheltersUnverified, stopGuideSpeech, verifiedCount]);
-
-  useEffect(() => {
-    return () => {
-      speechSessionRef.current += 1;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
 
   const nearestVerified = useMemo(
     () =>
@@ -1073,22 +1036,18 @@ export default function MapPage() {
                   All shelters are currently unverified (&gt;2h heartbeat). Verify one in Warden Console to test atomic bed holds.
                 </div>
                 <div className="rb-voice-caption-line" aria-live="polite">
-                  {guideCaptionIdx !== null ? guideCaptions[guideCaptionIdx] : guideCaptions[0]}
+                  {guideCaptionIdx !== null
+                    ? guideSteps[guideCaptionIdx]?.caption
+                    : guideSteps[0]?.caption}
                 </div>
               </div>
               <div className="rb-unverified-guide-actions">
-                <Button
-                  size="sm"
-                  disabled={!speechSupported}
-                  title={
-                    speechSupported
-                      ? "Listen to or stop the 3-step map guide"
-                      : "Browser speech synthesis is unavailable"
-                  }
-                  onClick={handleToggleGuideSpeech}
-                >
-                  {isSpeakingGuide ? "Stop" : "Listen to Guide"}
-                </Button>
+                <ListenGuideButton
+                  isSpeaking={isSpeakingGuide}
+                  speechSupported={speechSupported}
+                  onToggle={() => toggleGuideSpeech(0)}
+                  ariaLabel="Listen to unverified shelters map guide"
+                />
                 {isWarden ? (
                   <Link
                     className="rb-btn rb-btn-sm rb-btn-primary"

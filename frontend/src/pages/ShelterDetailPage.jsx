@@ -8,6 +8,7 @@ import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
 import PageGuideBar from "../components/PageGuideBar.jsx";
 import { ZONES, formatHeartbeatAge } from "../config/statusMap.js";
+import { speakableShelterId } from "../utils/guideSpeech.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
 import { formatCountdown, useServerCountdown } from "../hooks/useServerCountdown.js";
@@ -217,13 +218,37 @@ export default function ShelterDetailPage() {
       <PageGuideBar
         title={`Shelter ${id} Guide`}
         guideSteps={[
-          "Select up to 3 open beds (max 3) across Senior, Family, and General zones below.",
-          "Stale Warden heartbeats (>2h) turn a shelter Unverified and disable Hold Selected Beds.",
+          {
+            caption: "Select up to 3 open beds (max 3) across Senior, Family, and General zones below.",
+            spokenText: `Here is the twelve-bed seat map for ${speakableShelterId(
+              id
+            )}. You can tap up to three available beds across the Senior, Family, and General zones.`,
+          },
+          {
+            caption:
+              "Stale Warden heartbeats (>2h) turn a shelter Unverified and disable Hold Selected Beds.",
+            spokenText:
+              "Notice the heartbeat freshness indicator. When a shelter has not been confirmed within two hours, it becomes Unverified and Hold Selected Beds stays disabled.",
+          },
           isWarden
-            ? "Open Warden Console to send a heartbeat (<2h) so volunteers can place holds."
+            ? {
+                caption:
+                  "Open Warden Console to send a heartbeat (<2h) so volunteers can place holds.",
+                spokenText:
+                  "Since you are signed in as a Warden, open the Warden Console and tap Confirm Open whenever you are ready to accept volunteer holds.",
+              }
             : isUnverified
-            ? "Verify this shelter in Warden Console with a Wardens account before placing holds."
-            : "Click Hold Selected Beds to lock atomically via TransactWriteItems.",
+            ? {
+                caption:
+                  "Verify this shelter in Warden Console with a Wardens account before placing holds.",
+                spokenText:
+                  "This shelter is waiting for a Warden heartbeat. Once a Warden confirms it is open, volunteers can lock beds here right away.",
+              }
+            : {
+                caption: "Click Hold Selected Beds to lock atomically via TransactWriteItems.",
+                spokenText:
+                  "Once your beds are selected, click Hold Selected Beds below to lock them atomically and receive your four-digit pickup code.",
+              },
         ]}
         action={
           isUnverified && isWarden ? (

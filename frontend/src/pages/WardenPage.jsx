@@ -389,9 +389,24 @@ export default function WardenPage() {
       <PageGuideBar
         title="Warden Console Guide"
         guideSteps={[
-          "Tap Confirm Open (2-Hr Heartbeat) to mark the selected shelter Verified so beds can be held.",
-          "Incoming holds and the 12-bed grid refresh every 4s and pause automatically when the tab is hidden.",
-          "RBAC enforced: Warden Console stays hidden for Volunteers (403 on Warden routes); enter 4-digit codes on arrival.",
+          {
+            caption:
+              "Tap Confirm Open (2-Hr Heartbeat) to mark the selected shelter Verified so beds can be held.",
+            spokenText:
+              "Welcome to the Warden Operations Console. Pick a shelter and tap Confirm Open to send a fresh two-hour capacity heartbeat so outreach vans can reserve beds.",
+          },
+          {
+            caption:
+              "Incoming holds and the 12-bed grid refresh every 4s and pause automatically when the tab is hidden.",
+            spokenText:
+              "Incoming volunteer holds and bed statuses refresh automatically every four seconds while this tab is active, and pause when hidden.",
+          },
+          {
+            caption:
+              "RBAC enforced: Warden Console stays hidden for Volunteers (403 on Warden routes); enter 4-digit codes on arrival.",
+            spokenText:
+              "Role-based access stays strictly enforced—volunteers never see this console and receive a four-oh-three guard response on warden routes. When a van arrives, enter their four-digit pickup code to check them in and stop the timer.",
+          },
         ]}
       />
       <Card

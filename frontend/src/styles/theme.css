@@ -1823,3 +1823,45 @@ a:hover {
   gap: 6px;
   flex-wrap: wrap;
 }
+
+.rb-guide-listen-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rb-guide-pointer-arrow {
+  color: var(--accent);
+  flex-shrink: 0;
+  will-change: transform;
+  animation: rbGuideArrowNudge 1.2s ease-in-out infinite;
+}
+
+@keyframes rbGuideArrowNudge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+.rb-guide-listen-btn {
+  border-color: var(--accent);
+  background: var(--info-bg);
+  color: var(--accent);
+}
+
+.rb-guide-listen-btn--active {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-guide-pointer-arrow {
+    animation: none;
+    transform: none;
+  }
+}

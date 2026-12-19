@@ -14,6 +14,7 @@ import {
   DISPATCH_FILTERS,
   GPS_STALE_AFTER_SEC,
   NEUTRAL_FALLBACK_CENTER,
+  SIMULATED_VANS_INITIAL,
   TILE_ATTRIBUTION,
   TILE_URL,
   isWithinDelhiNcr,
@@ -95,7 +96,12 @@ export default function MapPage() {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersLayerRef = useRef(null);
+  const vanLoopLayerRef = useRef(null);
+  const vanRouteLayerRef = useRef(null);
+  const vanLayerRef = useRef(null);
   const shelterMarkersRef = useRef(new Map());
+  const vanMarkersRef = useRef(new Map());
+  const rankedSheltersRef = useRef([]);
   const watchIdRef = useRef(null);
   const hasFittedBoundsRef = useRef(false);
   const targetZoomRef = useRef(isLiveUnlinked ? NEUTRAL_FALLBACK_CENTER.zoom : 12);
@@ -207,6 +213,7 @@ export default function MapPage() {
     () => rankSheltersForDispatch(rawShelters, origin.lat, origin.lng),
     [rawShelters, origin.lat, origin.lng]
   );
+  rankedSheltersRef.current = rankedShelters;
 
   const nearestVerified = useMemo(
     () =>
@@ -287,19 +294,29 @@ export default function MapPage() {
       maxZoom: 19,
     }).addTo(map);
 
+    const loopLayer = L.layerGroup().addTo(map);
+    const routeLayer = L.layerGroup().addTo(map);
     const layer = L.layerGroup().addTo(map);
+    const vanLayer = L.layerGroup().addTo(map);
     map.on("click", (e) => {
       manualPinHandlerRef.current?.(e.latlng.lat, e.latlng.lng);
     });
 
     mapInstanceRef.current = map;
+    vanLoopLayerRef.current = loopLayer;
+    vanRouteLayerRef.current = routeLayer;
     markersLayerRef.current = layer;
+    vanLayerRef.current = vanLayer;
 
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      vanLoopLayerRef.current = null;
+      vanRouteLayerRef.current = null;
       markersLayerRef.current = null;
+      vanLayerRef.current = null;
       shelterMarkersRef.current.clear();
+      vanMarkersRef.current.clear();
     };
   }, []);
 
@@ -358,26 +375,8 @@ export default function MapPage() {
       return;
     }
 
-    // Single highlighted dashed route polyline: clicked van -> nearest shelter, or origin -> active shelter
-    if (fleet.selectedVan && vanNearest?.shelter) {
-      const routeMeta =
-        SHELTER_STATUS_MAP[vanNearest.shelter.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
-      L.polyline(
-        [fleet.selectedVan.position, [vanNearest.shelter.lat, vanNearest.shelter.lng]],
-        {
-          color: routeMeta.markerHex,
-          weight: 3,
-          dashArray: "6 6",
-          opacity: 0.9,
-        }
-      )
-        .bindTooltip(
-          `SIMULATION (Client-Side Motion): ${escapeHtml(fleet.selectedVan.label)} -> ${escapeHtml(
-            vanNearest.shelter.shelter_id
-          )}`
-        )
-        .addTo(layer);
-    } else if (activeRouteShelter) {
+    // Origin -> active shelter dashed line when no van is selected
+    if (!fleet.selectedVanId && activeRouteShelter) {
       const routeMeta =
         SHELTER_STATUS_MAP[activeRouteShelter.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
       L.polyline(
@@ -452,42 +451,6 @@ export default function MapPage() {
       shelterMarkersRef.current.set(s.shelter_id, marker);
     });
 
-    // Ambient simulated patrol vans (SIMULATION Client-Side Motion)
-    if (fleetEnabled) {
-      fleet.vans.forEach((van) => {
-        const isVanSelected = fleet.selectedVanId === van.id;
-        const color = isVanSelected ? "#1d4ed8" : "#374151";
-        const vanIcon = L.divIcon({
-          className: "",
-          iconSize: [42, 42],
-          iconAnchor: [21, 21],
-          html: `
-            <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
-              ${isVanSelected ? '<div class="rb-van-pulse"></div>' : ""}
-              <div class="rb-van-marker" style="border-color:${color};">
-                <img src="/visuals/rb-van-pin.png" alt="" class="rb-van-pin-img" />
-              </div>
-            </div>
-          `,
-        });
-
-        const vanMarker = L.marker(van.position, { icon: vanIcon, zIndexOffset: 600 });
-        vanMarker.on("click", () => {
-          fleet.selectVan(van.id);
-          const nearest = pickNearestShelterForPoint(
-            rankedShelters,
-            van.position[0],
-            van.position[1]
-          );
-          if (nearest?.shelter) {
-            setSelectedShelterId(nearest.shelter.shelter_id);
-          }
-        });
-        vanMarker.bindTooltip(`SIMULATION (Client-Side Motion): ${escapeHtml(van.label)}`);
-        vanMarker.addTo(layer);
-      });
-    }
-
     if (rankedShelters.length > 0 && !hasFittedBoundsRef.current) {
       const bounds = L.latLngBounds(rankedShelters.map((s) => [s.lat, s.lng]));
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
@@ -495,19 +458,136 @@ export default function MapPage() {
     }
   }, [
     isLiveUnlinked,
-    fleetEnabled,
-    fleet.vans,
     fleet.selectedVanId,
-    fleet.selectedVan,
-    fleet.selectVan,
     fleet.clearSelectedVan,
-    vanNearest,
+    vanNearest?.shelter?.shelter_id,
     rankedShelters,
     activeRouteShelter,
     origin,
     originMode,
     navigate,
   ]);
+
+  // Subtle ambient patrol loops for simulated vans (SIMULATION Client-Side Motion)
+  useEffect(() => {
+    const loopLayer = vanLoopLayerRef.current;
+    if (!loopLayer) return;
+    loopLayer.clearLayers();
+
+    if (isLiveUnlinked || !fleetEnabled) return;
+
+    SIMULATED_VANS_INITIAL.forEach((van) => {
+      if (!van.patrolWaypoints?.length) return;
+      L.polyline([...van.patrolWaypoints, van.patrolWaypoints[0]], {
+        color: "#4338ca",
+        weight: 1.5,
+        dashArray: "3 7",
+        opacity: 0.28,
+        interactive: false,
+      }).addTo(loopLayer);
+    });
+  }, [isLiveUnlinked, fleetEnabled]);
+
+  // Single highlighted dashed route polyline when a simulated van is clicked
+  useEffect(() => {
+    const routeLayer = vanRouteLayerRef.current;
+    if (!routeLayer) return;
+    routeLayer.clearLayers();
+
+    if (isLiveUnlinked || !fleetEnabled || !fleet.selectedVan || !vanNearest?.shelter) return;
+
+    const routeMeta =
+      SHELTER_STATUS_MAP[vanNearest.shelter.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
+    L.polyline(
+      [fleet.selectedVan.position, [vanNearest.shelter.lat, vanNearest.shelter.lng]],
+      {
+        color: routeMeta.markerHex,
+        weight: 3,
+        dashArray: "6 6",
+        opacity: 0.9,
+      }
+    )
+      .bindTooltip(
+        `SIMULATION (Client-Side Motion): ${escapeHtml(fleet.selectedVan.label)} -> ${escapeHtml(
+          vanNearest.shelter.shelter_id
+        )}`
+      )
+      .addTo(routeLayer);
+  }, [isLiveUnlinked, fleetEnabled, fleet.selectedVan, vanNearest]);
+
+  // Persistent GPU-gliding markers for ambient simulated patrol vans
+  useEffect(() => {
+    const vanLayer = vanLayerRef.current;
+    if (!vanLayer) return;
+
+    if (isLiveUnlinked || !fleetEnabled) {
+      vanLayer.clearLayers();
+      vanMarkersRef.current.clear();
+      return;
+    }
+
+    fleet.vans.forEach((van) => {
+      const isVanSelected = fleet.selectedVanId === van.id;
+      const existing = vanMarkersRef.current.get(van.id);
+
+      if (existing) {
+        existing.setLatLng(van.position);
+        const el = existing.getElement();
+        if (el) {
+          const ring = el.querySelector(".rb-van-heading-ring");
+          if (ring) {
+            ring.style.transform = `rotate(${Number(van.headingDeg || 0)}deg)`;
+          }
+          const badge = el.querySelector(".rb-van-marker");
+          if (badge) {
+            badge.classList.toggle("rb-van-marker--selected", isVanSelected);
+          }
+          const pulse = el.querySelector(".rb-van-pulse");
+          if (pulse) {
+            pulse.style.display = isVanSelected ? "block" : "none";
+          }
+        }
+        return;
+      }
+
+      const vanIcon = L.divIcon({
+        className: "rb-van-leaflet-icon",
+        iconSize: [38, 38],
+        iconAnchor: [19, 19],
+        html: `
+          <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
+            <div class="rb-van-pulse" style="display:${isVanSelected ? "block" : "none"};"></div>
+            <div class="rb-van-heading-ring" style="transform:rotate(${Number(van.headingDeg || 0)}deg);">
+              <span class="rb-van-chevron"></span>
+            </div>
+            <div class="rb-van-marker ${isVanSelected ? "rb-van-marker--selected" : ""}">
+              <img src="/visuals/rb-van-pin.png" alt="" class="rb-van-pin-img" />
+            </div>
+            <span class="rb-van-tag">${escapeHtml(van.shortCode)}</span>
+          </div>
+        `,
+      });
+
+      const vanMarker = L.marker(van.position, { icon: vanIcon, zIndexOffset: 600 });
+      vanMarker.on("click", () => {
+        fleet.selectVan(van.id);
+        const latLng = vanMarker.getLatLng();
+        const nearest = pickNearestShelterForPoint(
+          rankedSheltersRef.current,
+          latLng.lat,
+          latLng.lng
+        );
+        if (nearest?.shelter) {
+          setSelectedShelterId(nearest.shelter.shelter_id);
+        }
+      });
+      vanMarker.bindTooltip(
+        `SIMULATION (Client-Side Motion): ${escapeHtml(van.shortCode)} · ${escapeHtml(van.label)}`
+      );
+      vanMarker.addTo(vanLayer);
+      vanMarkersRef.current.set(van.id, vanMarker);
+    });
+  }, [isLiveUnlinked, fleetEnabled, fleet.vans, fleet.selectedVanId, fleet.selectVan]);
 
   const applyLandmarkPreset = (presetId) => {
     if (isLiveUnlinked) return;

@@ -9,6 +9,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import AppShell from "./components/AppShell.jsx";
+import SnowfallLayer from "./components/SnowfallLayer.jsx";
 import Banner from "./components/ui/Banner.jsx";
 import Card from "./components/ui/Card.jsx";
 import { AuthProvider, useAuth } from "./hooks/useAuth.js";
@@ -149,6 +150,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <SnowfallLayer />
         <RouteTracker />
         <Routes>
           <Route path="/" element={<RootRedirect />} />

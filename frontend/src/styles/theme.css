@@ -128,6 +128,8 @@ a:hover {
 
 /* Editorial Layout */
 .rb-shell {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -551,38 +553,87 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.leaflet-marker-icon.rb-van-leaflet-icon {
+  transition: transform 200ms linear;
+  will-change: transform;
+}
+
 .rb-van-wrap {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.rb-van-heading-ring {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transition: transform 180ms linear;
+  will-change: transform;
+  z-index: 2;
+}
+
+.rb-van-chevron {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 8px solid #1d4ed8;
+  transform: translateY(-2px);
 }
 
 .rb-van-marker {
   position: relative;
   z-index: 1;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   background: #ffffff;
-  border: 2px solid #374151;
+  border: 2px solid #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.2);
+  box-shadow: 2px 2px 0 rgba(15, 23, 42, 0.25);
   cursor: pointer;
 }
 
+.rb-van-marker--selected {
+  border-color: #1d4ed8;
+  box-shadow: 2px 2px 0 #1d4ed8;
+}
+
 .rb-van-pin-img {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
   image-rendering: pixelated;
   mix-blend-mode: multiply;
   pointer-events: none;
   user-select: none;
+}
+
+.rb-van-tag {
+  position: absolute;
+  left: -6px;
+  bottom: -5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid #ffffff;
+  background: #0f172a;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+  pointer-events: none;
 }
 
 .rb-van-pulse {
@@ -854,25 +905,102 @@ a:hover {
 
 /* Login Editorial Backdrop */
 .rb-login-wrap {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  max-width: 1140px;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 24px 20px;
   gap: 16px;
 }
 
 .rb-login-editorial {
-  display: grid;
-  grid-template-columns: 1.24fr 0.86fr;
-  gap: 18px;
-  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-@media (max-width: 920px) {
-  .rb-login-editorial {
+.rb-hero-split {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 20px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .rb-hero-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rb-hero-brand-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rb-bilingual-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 2px solid var(--offset-shadow);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, var(--lantern-glow) 0%, #fff1f2 100%);
+  box-shadow: 3px 3px 0 var(--offset-shadow);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+}
+
+.rb-bilingual-lockup:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--offset-shadow);
+}
+
+.rb-bilingual-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.rb-bilingual-hi {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  text-shadow: 1px 1px 0 #fde68a;
+}
+
+.rb-bilingual-en {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #9f1239;
+  border-top: 1.5px solid var(--offset-shadow);
+  padding-top: 3px;
+  margin-top: 3px;
+}
+
+.rb-auth-dock {
+  border: 2px solid var(--offset-shadow);
+  box-shadow: 4px 4px 0 var(--offset-shadow);
+}
+
+.rb-auth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 680px) {
+  .rb-auth-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1278,6 +1406,64 @@ a:hover {
   }
 }
 
+/* Global Falling Frost Snowflakes (GPU-composited transform + opacity only) */
+.rb-global-snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.rb-global-snow--subtle {
+  opacity: 0.55;
+}
+
+.rb-flake {
+  position: absolute;
+  top: -36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  animation: rbFlakeFall var(--flake-duration, 18s) linear var(--flake-delay, 0s) infinite;
+}
+
+.rb-flake--far {
+  --flake-opacity: 0.19;
+}
+
+.rb-flake--mid {
+  --flake-opacity: 0.26;
+}
+
+.rb-flake--near {
+  --flake-opacity: 0.34;
+}
+
+@keyframes rbFlakeFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.25);
+  }
+  50% {
+    transform: translate3d(var(--flake-drift, 18px), 56vh, 0) rotate(calc(var(--flake-spin, 140deg) * 0.5));
+  }
+  88% {
+    opacity: var(--flake-opacity, 0.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--flake-drift, 18px) * -0.4), calc(100vh + 64px), 0)
+      rotate(var(--flake-spin, 140deg));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rb-btn,
   .rb-nav-link,
@@ -1287,7 +1473,8 @@ a:hover {
   .rb-countdown-fill,
   .rb-pixel-sticker,
   .rb-sandbox-spotlight,
-  .rb-sandbox-cta {
+  .rb-sandbox-cta,
+  .rb-bilingual-lockup {
     transition: none;
     transform: none;
   }
@@ -1299,7 +1486,8 @@ a:hover {
   .rb-bed-chip:hover:not(:disabled),
   .rb-sandbox-spotlight:hover,
   .rb-sandbox-cta:hover:not(:disabled),
-  .rb-sandbox-cta:active:not(:disabled) {
+  .rb-sandbox-cta:active:not(:disabled),
+  .rb-bilingual-lockup:hover {
     transform: none;
   }
   .rb-enter,
@@ -1314,8 +1502,14 @@ a:hover {
   .rb-snow-field,
   .rb-snow-field::before,
   .rb-snow-field::after,
+  .rb-global-snow,
+  .rb-flake,
   .rb-van-pulse {
     animation: none;
     display: none;
+  }
+  .leaflet-marker-icon.rb-van-leaflet-icon,
+  .rb-van-heading-ring {
+    transition: none;
   }
 }

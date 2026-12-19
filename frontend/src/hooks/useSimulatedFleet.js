@@ -5,12 +5,13 @@ import {
   haversineKm,
 } from "../config/mapConfig.js";
 
-const TICK_MS = 600;
-const WAYPOINT_REACH_KM = 0.08;
+const TICK_MS = 180;
+const WAYPOINT_REACH_KM = 0.06;
 
 function buildAmbientVans() {
-  return SIMULATED_VANS_INITIAL.map((v) => ({
+  return SIMULATED_VANS_INITIAL.map((v, idx) => ({
     id: v.id,
+    shortCode: `V${idx + 1}`,
     label: v.label,
     position: [...v.position],
     patrolWaypoints: v.patrolWaypoints.map((pt) => [...pt]),
@@ -23,10 +24,26 @@ function buildAmbientVans() {
 export function useSimulatedFleet({ enabled = false } = {}) {
   const [vans, setVans] = useState(() => buildAmbientVans());
   const [selectedVanId, setSelectedVanId] = useState(null);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = (evt) => setReducedMotion(evt.matches);
+    setReducedMotion(mq.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
       setSelectedVanId(null);
+      return undefined;
+    }
+    if (reducedMotion) {
       return undefined;
     }
 
@@ -38,8 +55,8 @@ export function useSimulatedFleet({ enabled = false } = {}) {
           const [curLat, curLng] = van.position;
           const distKm = haversineKm(curLat, curLng, targetPt[0], targetPt[1]);
           const bearing = computeBearing(curLat, curLng, targetPt[0], targetPt[1]);
-          // Gentle ambient motion (~20-24 km/h scaled subtly for smooth visual glide)
-          const stepKm = (van.speedKmh / 3600) * (TICK_MS / 1000) * 3;
+          // Continuous visual glide along ambient patrol loop (~22-26 km/h scaled cleanly)
+          const stepKm = (van.speedKmh / 3600) * (TICK_MS / 1000) * 3.5;
 
           if (distKm <= Math.max(WAYPOINT_REACH_KM, stepKm)) {
             const nextIndex = (van.waypointIndex + 1) % waypoints.length;
@@ -67,7 +84,7 @@ export function useSimulatedFleet({ enabled = false } = {}) {
     }, TICK_MS);
 
     return () => clearInterval(timer);
-  }, [enabled]);
+  }, [enabled, reducedMotion]);
 
   const selectVan = useCallback((vanId) => {
     setSelectedVanId(vanId);

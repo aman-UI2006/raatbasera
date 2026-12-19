@@ -160,79 +160,90 @@ export default function LoginPage() {
       )}
 
       <div className="rb-login-editorial">
-        <aside className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1">
+        <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
-          <div style={{ position: "relative", zIndex: 2 }}>
-            <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "14px" }}>
-              <div className="rb-row" style={{ gap: "8px" }}>
-                <WinterRescueEmblem size={28} />
-                <span className="rb-trust-pill">AWS SERVERLESS DISPATCH · WINTER HACKS 2026</span>
-              </div>
-              <span className="rb-region-pill">
-                <span className="rb-region-dot" aria-hidden="true" />
-                <span>ap-southeast-2</span>
-              </span>
+          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
+            <div className="rb-row" style={{ gap: "10px" }}>
+              <WinterRescueEmblem size={36} />
+              <span className="rb-trust-pill">AWS SERVERLESS DISPATCH · WINTER HACKS 2026</span>
             </div>
-
-            <h1 className="rb-hero-title rb-hero-stacked" style={{ marginBottom: "12px" }}>
-              <span>Every Bed</span>
-              <span>
-                <span className="rb-highlight-box">VERIFIED.</span>
-              </span>
-              <span>Every Night.</span>
-            </h1>
-
-            <p style={{ margin: 0, maxWidth: "48ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
-              Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
-            </p>
+            <span className="rb-region-pill">
+              <span className="rb-region-dot" aria-hidden="true" />
+              <span>ap-southeast-2</span>
+            </span>
           </div>
 
-          <section className="rb-sandbox-spotlight" aria-label="1-Click Judge Sandbox">
-            <div className="rb-sandbox-header">
-              <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
-                <h2 className="rb-sandbox-title">1-CLICK JUDGE SANDBOX</h2>
-                <span className="rb-sandbox-badge">
-                  REAL COGNITO JWT AUTHORIZER · FULLY PROVISIONED
-                </span>
+          <div className="rb-hero-split">
+            <div>
+              <div className="rb-hero-brand-row" style={{ marginBottom: "12px" }}>
+                <h1 className="rb-hero-title rb-hero-stacked">
+                  <span>Every Bed</span>
+                  <span>
+                    <span className="rb-highlight-box">VERIFIED.</span>
+                  </span>
+                  <span>Every Night.</span>
+                </h1>
+
+                <div className="rb-bilingual-lockup" aria-label="RaatBasera bilingual mark">
+                  <div className="rb-bilingual-text">
+                    <span className="rb-bilingual-hi">रात बसेरा</span>
+                    <span className="rb-bilingual-en">RAATBASERA</span>
+                  </div>
+                </div>
               </div>
-              <div className="rb-sandbox-callout" aria-hidden="true">
-                <span>TEST ATOMIC LOCKS &amp; RBAC IN 1 CLICK</span>
-                <CurvedArrowIcon />
+
+              <p style={{ margin: 0, maxWidth: "46ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
+                Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
+              </p>
+            </div>
+
+            <section className="rb-sandbox-spotlight" aria-label="1-Click Judge Sandbox">
+              <div className="rb-sandbox-header">
+                <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+                  <h2 className="rb-sandbox-title">1-CLICK JUDGE SANDBOX</h2>
+                  <span className="rb-sandbox-badge">
+                    REAL COGNITO JWT AUTHORIZER · FULLY PROVISIONED
+                  </span>
+                </div>
+                <div className="rb-sandbox-callout" aria-hidden="true">
+                  <span>TEST ATOMIC LOCKS &amp; RBAC IN 1 CLICK</span>
+                  <CurvedArrowIcon />
+                </div>
               </div>
-            </div>
 
-            <div className="rb-sandbox-cta-stack">
-              <button
-                type="button"
-                className="rb-sandbox-cta rb-sandbox-cta--volunteer"
-                disabled={busy}
-                onClick={() => handleSandboxSignIn("volunteer1", "/map")}
-              >
-                <span className="rb-row" style={{ gap: "9px" }}>
-                  <VanMiniIcon />
-                  <span>Sign In as Patrol Van #1 (Volunteer)</span>
-                </span>
-                <span className="rb-role-chip">ROLE: VOLUNTEER</span>
-              </button>
+              <div className="rb-sandbox-cta-stack">
+                <button
+                  type="button"
+                  className="rb-sandbox-cta rb-sandbox-cta--volunteer"
+                  disabled={busy}
+                  onClick={() => handleSandboxSignIn("volunteer1", "/map")}
+                >
+                  <span className="rb-row" style={{ gap: "9px" }}>
+                    <VanMiniIcon />
+                    <span>Sign In as Patrol Van #1 (Volunteer)</span>
+                  </span>
+                  <span className="rb-role-chip">ROLE: VOLUNTEER</span>
+                </button>
 
-              <button
-                type="button"
-                className="rb-sandbox-cta rb-sandbox-cta--warden"
-                disabled={busy}
-                onClick={() => handleSandboxSignIn("warden", "/warden")}
-              >
-                <span className="rb-row" style={{ gap: "9px" }}>
-                  <WardenLanternIcon />
-                  <span>Sign In as Shelter Warden</span>
-                </span>
-                <span className="rb-role-chip">ROLE: WARDEN</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  className="rb-sandbox-cta rb-sandbox-cta--warden"
+                  disabled={busy}
+                  onClick={() => handleSandboxSignIn("warden", "/warden")}
+                >
+                  <span className="rb-row" style={{ gap: "9px" }}>
+                    <WardenLanternIcon />
+                    <span>Sign In as Shelter Warden</span>
+                  </span>
+                  <span className="rb-role-chip">ROLE: WARDEN</span>
+                </button>
+              </div>
 
-            <div className="rb-sandbox-footer">
-              Concurrency Verified · 15s Demo TTL · 403 Role-Based Guardrails · Step Functions Auto-Release
-            </div>
-          </section>
+              <div className="rb-sandbox-footer">
+                Concurrency Verified · 15s Demo TTL · 403 Role-Based Guardrails · Step Functions Auto-Release
+              </div>
+            </section>
+          </div>
 
           <div
             style={{
@@ -241,7 +252,7 @@ export default function LoginPage() {
               borderTop: "1px solid var(--border)",
               paddingTop: "12px",
               paddingRight: "84px",
-              minHeight: "54px",
+              minHeight: "48px",
               fontSize: "12px",
               color: "var(--text-muted)",
             }}
@@ -254,133 +265,136 @@ export default function LoginPage() {
             aria-hidden="true"
             className="rb-pixel-sticker rb-pixel-sticker--br"
           />
-        </aside>
+        </section>
 
-        <div className="rb-enter rb-enter--2" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div className="rb-enter rb-enter--2">
           <Card
-          title={
-            mode === "signin"
-              ? "Amazon Cognito Sign In"
-              : mode === "signup"
-              ? "Create Account (Volunteer)"
-              : "Verify Email Code"
-          }
-          subtitle="Direct Cognito auth against RaatBaseraUserPool (Volunteers self-signup; Wardens admin-provisioned)"
-          actions={
-            <div className="rb-row">
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === "signin" ? "primary" : "secondary"}
-                disabled={busy}
-                onClick={() => switchMode("signin")}
-              >
-                Sign In
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === "signup" ? "primary" : "secondary"}
-                disabled={busy}
-                onClick={() => switchMode("signup")}
-              >
-                Create Account (Volunteer)
-              </Button>
-            </div>
-          }
-        >
-          <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div className="rb-field">
-              <label className="rb-label" htmlFor="login-email">
-                Email Address
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                className="rb-input"
-                placeholder="volunteer@raatbasera.in"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            {mode !== "verify" && (
-              <div className="rb-field">
-                <label className="rb-label" htmlFor="login-password">
-                  Password
-                </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  className="rb-input"
-                  placeholder={
-                    mode === "signup"
-                      ? "Min 8 chars (upper, lower, number, symbol)"
-                      : "Enter Cognito password"
-                  }
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+            className="rb-auth-dock"
+            title={
+              mode === "signin"
+                ? "Amazon Cognito Sign In"
+                : mode === "signup"
+                ? "Create Account (Volunteer)"
+                : "Verify Email Code"
+            }
+            subtitle="Direct Cognito auth against RaatBaseraUserPool (Volunteers self-signup; Wardens admin-provisioned)"
+            actions={
+              <div className="rb-row">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mode === "signin" ? "primary" : "secondary"}
+                  disabled={busy}
+                  onClick={() => switchMode("signin")}
+                >
+                  Sign In
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mode === "signup" ? "primary" : "secondary"}
+                  disabled={busy}
+                  onClick={() => switchMode("signup")}
+                >
+                  Create Account (Volunteer)
+                </Button>
               </div>
-            )}
+            }
+          >
+            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div className={mode !== "verify" ? "rb-auth-grid" : undefined}>
+                <div className="rb-field">
+                  <label className="rb-label" htmlFor="login-email">
+                    Email Address
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    className="rb-input"
+                    placeholder="volunteer@raatbasera.in"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
 
-            {mode === "verify" && (
-              <div className="rb-field">
-                <label className="rb-label" htmlFor="verify-code">
-                  Email Verification Code
-                </label>
-                <input
-                  id="verify-code"
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  className="rb-input rb-mono"
-                  placeholder="6-digit code from email"
-                  value={verifyCode}
-                  onChange={(e) => setVerifyCode(e.target.value.replace(/\s+/g, ""))}
-                />
+                {mode !== "verify" && (
+                  <div className="rb-field">
+                    <label className="rb-label" htmlFor="login-password">
+                      Password
+                    </label>
+                    <input
+                      id="login-password"
+                      type="password"
+                      required
+                      className="rb-input"
+                      placeholder={
+                        mode === "signup"
+                          ? "Min 8 chars (upper, lower, number, symbol)"
+                          : "Enter Cognito password"
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                )}
               </div>
-            )}
-
-            {mode === "signup" && (
-              <p className="rb-muted" style={{ margin: 0, fontSize: "12px" }}>
-                Self-signup assigns the <strong>Volunteers</strong> group upon email confirmation. Shelter{" "}
-                <strong>Wardens</strong> are provisioned by an administrator.
-              </p>
-            )}
-
-            <div className="rb-row">
-              <Button type="submit" variant="primary" disabled={busy}>
-                {busy
-                  ? "Please wait..."
-                  : mode === "signin"
-                  ? "Sign In"
-                  : mode === "signup"
-                  ? "Create Volunteer Account"
-                  : "Verify & Sign In"}
-              </Button>
 
               {mode === "verify" && (
-                <>
-                  <Button type="button" size="sm" disabled={busy} onClick={handleResendCode}>
-                    Resend Code
-                  </Button>
-                  <Button type="button" size="sm" disabled={busy} onClick={() => switchMode("signin")}>
-                    Back to Sign In
-                  </Button>
-                </>
+                <div className="rb-field">
+                  <label className="rb-label" htmlFor="verify-code">
+                    Email Verification Code
+                  </label>
+                  <input
+                    id="verify-code"
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    className="rb-input rb-mono"
+                    placeholder="6-digit code from email"
+                    value={verifyCode}
+                    onChange={(e) => setVerifyCode(e.target.value.replace(/\s+/g, ""))}
+                  />
+                </div>
               )}
 
-              {mode === "signin" && (
-                <Button type="button" size="sm" disabled={busy} onClick={() => switchMode("verify")}>
-                  Have a Code? Verify Email
-                </Button>
+              {mode === "signup" && (
+                <p className="rb-muted" style={{ margin: 0, fontSize: "12px" }}>
+                  Self-signup assigns the <strong>Volunteers</strong> group upon email confirmation. Shelter{" "}
+                  <strong>Wardens</strong> are provisioned by an administrator.
+                </p>
               )}
-            </div>
-          </form>
-        </Card>
+
+              <div className="rb-row">
+                <Button type="submit" variant="primary" disabled={busy}>
+                  {busy
+                    ? "Please wait..."
+                    : mode === "signin"
+                    ? "Sign In"
+                    : mode === "signup"
+                    ? "Create Volunteer Account"
+                    : "Verify & Sign In"}
+                </Button>
+
+                {mode === "verify" && (
+                  <>
+                    <Button type="button" size="sm" disabled={busy} onClick={handleResendCode}>
+                      Resend Code
+                    </Button>
+                    <Button type="button" size="sm" disabled={busy} onClick={() => switchMode("signin")}>
+                      Back to Sign In
+                    </Button>
+                  </>
+                )}
+
+                {mode === "signin" && (
+                  <Button type="button" size="sm" disabled={busy} onClick={() => switchMode("verify")}>
+                    Have a Code? Verify Email
+                  </Button>
+                )}
+              </div>
+            </form>
+          </Card>
         </div>
       </div>
 

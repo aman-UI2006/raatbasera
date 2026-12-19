@@ -2,20 +2,22 @@ import React from "react";
 
 export function WinterRescueEmblem({ size = 28 }) {
   return (
-    <svg
+    <img
+      src="/visuals/rb-logo.png"
+      alt=""
+      aria-hidden="true"
       width={size}
       height={size}
-      viewBox="0 0 36 36"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <rect x="1.5" y="1.5" width="33" height="33" rx="7" fill="#0f172a" stroke="#334155" strokeWidth="1.5" />
-      <path d="M7 18L18 9L29 18" stroke="#f8fafc" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M11 16.5V26.5H25V16.5" stroke="#cbd5e1" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="18" cy="20.5" r="2.6" fill="#10b981" />
-      <path d="M18 5.5V7.5M12.5 7.5L13.8 9M23.5 7.5L22.2 9" stroke="#fbbf24" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        borderRadius: "50%",
+        objectFit: "cover",
+        display: "block",
+        mixBlendMode: "multiply",
+        flexShrink: 0,
+      }}
+    />
   );
 }
 

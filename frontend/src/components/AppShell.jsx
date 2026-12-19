@@ -41,7 +41,7 @@ export default function AppShell({ children }) {
         <div className="rb-topbar-inner">
           <div className="rb-row">
             <NavLink to="/map" state={{ from: location.pathname }} className="rb-brand">
-              <WinterRescueEmblem size={22} />
+              <WinterRescueEmblem size={30} />
               <span>RaatBasera</span>
               <span className="rb-brand-code">v1</span>
             </NavLink>

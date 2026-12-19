@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { getHealth } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
@@ -12,6 +12,30 @@ import {
   WinterRescueEmblem,
 } from "../components/Visuals.jsx";
 import { useAuth } from "../hooks/useAuth.js";
+
+const DISPATCH_PILLARS = [
+  {
+    key: "race",
+    label: "Race Conditions",
+    quote:
+      "When two patrol vans request the same bed in the same millisecond, only one commits—the other reroutes immediately.",
+    takeaway: "Atomic DynamoDB TransactWriteItems + 409 fallback bed routing",
+  },
+  {
+    key: "freshness",
+    label: "Freshness",
+    quote:
+      "Stale lists leave families at locked gates; shelters must verify capacity every two hours or turn unverified.",
+    takeaway: "2-Hr Warden heartbeat enforced on every hold ConditionCheck",
+  },
+  {
+    key: "release",
+    label: "Auto-Release",
+    quote:
+      "Unclaimed holds never stall overnight—Step Functions alerts the warden and frees unconfirmed beds on schedule.",
+    takeaway: "Standard Step Functions TTL timer with StopExecution on check-in",
+  },
+];
 
 export default function LoginPage() {
   const {
@@ -34,6 +58,27 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
   const [health, setHealth] = useState({ state: "loading", detail: "Checking /health..." });
+  const [activePillarKey, setActivePillarKey] = useState("race");
+  const [sandboxFocusPulse, setSandboxFocusPulse] = useState(false);
+  const sandboxRef = useRef(null);
+  const authPanelRef = useRef(null);
+
+  const activePillar =
+    DISPATCH_PILLARS.find((p) => p.key === activePillarKey) || DISPATCH_PILLARS[0];
+
+  const handlePreviewRaceFlow = () => {
+    setActivePillarKey("race");
+    sandboxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    setSandboxFocusPulse(true);
+    setTimeout(() => setSandboxFocusPulse(false), 900);
+  };
+
+  const handleInspectRbac = () => {
+    setActivePillarKey("freshness");
+    authPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const emailInput = document.getElementById("login-email");
+    emailInput?.focus();
+  };
 
   useEffect(() => {
     let active = true;
@@ -189,12 +234,43 @@ export default function LoginPage() {
                 <span>Every Night.</span>
               </h1>
 
-              <p style={{ margin: 0, maxWidth: "46ch", fontSize: "14px", lineHeight: 1.5, color: "var(--ink-secondary)" }}>
-                Real-time night shelter bed coordination across Delhi-NCR so outreach vans never arrive to locked doors or stale counts.
-              </p>
+              <div className="rb-quote-switcher">
+                <div className="rb-quote-tabs" role="tablist" aria-label="Dispatch architecture pillars">
+                  {DISPATCH_PILLARS.map((pillar) => {
+                    const isActive = pillar.key === activePillar.key;
+                    return (
+                      <button
+                        key={pillar.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        className={`rb-quote-tab ${isActive ? "active" : ""}`.trim()}
+                        onClick={() => setActivePillarKey(pillar.key)}
+                      >
+                        {pillar.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div key={activePillar.key} className="rb-quote-card rb-quote-fade" role="tabpanel">
+                  <p className="rb-quote-text">&ldquo;{activePillar.quote}&rdquo;</p>
+                  <div className="rb-quote-takeaway">{activePillar.takeaway}</div>
+                </div>
+
+                <div className="rb-stat-chips">
+                  <span className="rb-stat-chip">0 Double-Bookings</span>
+                  <span className="rb-stat-chip">2-Hr Heartbeat</span>
+                  <span className="rb-stat-chip">15m Hold TTL</span>
+                </div>
+              </div>
             </div>
 
-            <section className="rb-sandbox-spotlight" aria-label="1-Click Simulation Sandbox">
+            <section
+              ref={sandboxRef}
+              className={`rb-sandbox-spotlight ${sandboxFocusPulse ? "rb-sandbox-spotlight--pulse" : ""}`.trim()}
+              aria-label="1-Click Simulation Sandbox"
+            >
               <div className="rb-sandbox-header">
                 <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
                   <h2 className="rb-sandbox-title">1-CLICK SIMULATION SANDBOX</h2>
@@ -242,19 +318,18 @@ export default function LoginPage() {
             </section>
           </div>
 
-          <div
-            style={{
-              position: "relative",
-              zIndex: 2,
-              borderTop: "1px solid var(--border)",
-              paddingTop: "12px",
-              paddingRight: "132px",
-              minHeight: "96px",
-              fontSize: "12px",
-              color: "var(--text-muted)",
-            }}
-          >
-            Volunteers self-register via email OTP and start on an unlinked real-location prototype map with opt-in simulation fixtures; Warden accounts are admin-provisioned.
+          <div className="rb-hero-lower-rule">
+            <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+              Volunteers self-register via email OTP on an unlinked prototype map with opt-in simulation; Wardens are admin-provisioned.
+            </div>
+            <div className="rb-preview-triggers">
+              <Button type="button" size="sm" onClick={handlePreviewRaceFlow}>
+                Preview Race Flow
+              </Button>
+              <Button type="button" size="sm" onClick={handleInspectRbac}>
+                Inspect RBAC
+              </Button>
+            </div>
           </div>
           <img
             src="/visuals/rb-lantern.png"
@@ -264,7 +339,7 @@ export default function LoginPage() {
           />
         </section>
 
-        <div className="rb-enter rb-enter--2">
+        <div ref={authPanelRef} className="rb-enter rb-enter--2">
           <Card
             className="rb-auth-dock"
             title={

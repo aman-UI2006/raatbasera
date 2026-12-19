@@ -41,10 +41,27 @@ function formatTimeFromEpoch(epochSec) {
   return new Date(epochSec * 1000).toLocaleTimeString();
 }
 
-export function getShelterDisplayNumber(shelterId, fallbackIndex) {
+function getShelterDisplayNumber(shelterId, fallbackIndex) {
   const digits = String(shelterId || "").replace(/\D/g, "");
   const num = Number.parseInt(digits, 10);
   return Number.isFinite(num) && num > 0 ? num : fallbackIndex + 1;
+}
+
+function projectToPx(lat, lng, zoom) {
+  const scale = 256 * Math.pow(2, zoom);
+  const x = ((lng + 180) / 360) * scale;
+  const clampedLat = Math.max(-85, Math.min(85, lat));
+  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+  const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+  return [x, y];
+}
+
+function unprojectFromPx(x, y, zoom) {
+  const scale = 256 * Math.pow(2, zoom);
+  const lng = (x / scale) * 360 - 180;
+  const n = Math.PI - (2 * Math.PI * y) / scale;
+  const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+  return [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
 }
 
 function computeScatterLayout(shelters, zoomLevel) {
@@ -52,15 +69,22 @@ function computeScatterLayout(shelters, zoomLevel) {
     return { items: [], zones: [] };
   }
 
+  const zoom = zoomLevel || 11.5;
   const ordered = [...shelters]
     .sort((a, b) => String(a.shelter_id).localeCompare(String(b.shelter_id)))
-    .map((s, idx) => ({
-      shelter: s,
-      badgeNum: getShelterDisplayNumber(s.shelter_id, idx),
-    }));
+    .map((s, idx) => {
+      const [px, py] = projectToPx(Number(s.lat), Number(s.lng), zoom);
+      return {
+        shelter: s,
+        badgeNum: getShelterDisplayNumber(s.shelter_id, idx),
+        px,
+        py,
+      };
+    });
 
-  // Tight clustering threshold scales inversely with zoom so clustered pins separate at overview zoom
-  const clusterRadiusKm = Math.max(0.18, 2.2 * Math.pow(2, 12 - (zoomLevel || 12)));
+  // Group any shelters whose rendered centers sit within 82px on screen
+  const CLUSTER_PX = 82;
+  const MIN_SEP_PX = 78;
   const visited = new Set();
   const clusters = [];
 
@@ -76,13 +100,8 @@ function computeScatterLayout(shelters, zoomLevel) {
       for (let j = 0; j < ordered.length; j += 1) {
         const cand = ordered[j];
         if (visited.has(cand.shelter.shelter_id)) continue;
-        const dKm = haversineKm(
-          cur.shelter.lat,
-          cur.shelter.lng,
-          cand.shelter.lat,
-          cand.shelter.lng
-        );
-        if (dKm <= clusterRadiusKm) {
+        const distPx = Math.hypot(cur.px - cand.px, cur.py - cand.py);
+        if (distPx <= CLUSTER_PX) {
           visited.add(cand.shelter.shelter_id);
           group.push(cand);
           queue.push(cand);
@@ -92,7 +111,6 @@ function computeScatterLayout(shelters, zoomLevel) {
     clusters.push(group);
   }
 
-  const spreadDeg = Math.min(0.018, Math.max(0.0014, 0.0072 * Math.pow(2, 12 - (zoomLevel || 12))));
   const items = [];
   const zones = [];
 
@@ -100,7 +118,8 @@ function computeScatterLayout(shelters, zoomLevel) {
     if (group.length === 1) {
       const only = group[0];
       items.push({
-        ...only,
+        shelter: only.shelter,
+        badgeNum: only.badgeNum,
         displayLat: only.shelter.lat,
         displayLng: only.shelter.lng,
         scattered: false,
@@ -112,18 +131,25 @@ function computeScatterLayout(shelters, zoomLevel) {
       group.reduce((acc, g) => acc + Number(g.shelter.lat), 0) / group.length;
     const centerLng =
       group.reduce((acc, g) => acc + Number(g.shelter.lng), 0) / group.length;
+    const [cx, cy] = projectToPx(centerLat, centerLng, zoom);
+    const radiusPx =
+      group.length === 2
+        ? Math.ceil(MIN_SEP_PX / 2)
+        : Math.max(44, Math.ceil(MIN_SEP_PX / (2 * Math.sin(Math.PI / group.length))));
 
     let maxDistKm = 0;
     group.forEach((entry, idx) => {
-      const angle = (2 * Math.PI * idx) / group.length - Math.PI / 4;
-      const dLat = Math.sin(angle) * spreadDeg;
-      const dLng = (Math.cos(angle) * spreadDeg) / Math.max(0.5, Math.cos((centerLat * Math.PI) / 180));
-      const displayLat = Number((centerLat + dLat).toFixed(6));
-      const displayLng = Number((centerLng + dLng).toFixed(6));
+      const angle = (2 * Math.PI * idx) / group.length - Math.PI / 5;
+      const [displayLat, displayLng] = unprojectFromPx(
+        cx + Math.cos(angle) * radiusPx,
+        cy + Math.sin(angle) * radiusPx,
+        zoom
+      );
       const radialKm = haversineKm(centerLat, centerLng, displayLat, displayLng);
       if (radialKm > maxDistKm) maxDistKm = radialKm;
       items.push({
-        ...entry,
+        shelter: entry.shelter,
+        badgeNum: entry.badgeNum,
         displayLat,
         displayLng,
         scattered: true,
@@ -133,12 +159,33 @@ function computeScatterLayout(shelters, zoomLevel) {
     zones.push({
       centerLat,
       centerLng,
-      radiusMeters: Math.max(450, Math.round((maxDistKm + 0.45) * 1000)),
+      radiusMeters: Math.max(480, Math.round((maxDistKm + 0.35) * 1000)),
       count: group.length,
     });
   });
 
   return { items, zones };
+}
+
+function getVanAvoidanceCoords(vanPos, shelterItems, zoomLevel) {
+  if (!shelterItems || shelterItems.length === 0) return vanPos;
+  const zoom = zoomLevel || 11.5;
+  let [vx, vy] = projectToPx(Number(vanPos[0]), Number(vanPos[1]), zoom);
+  const MIN_CLEARANCE_PX = 54;
+
+  for (let i = 0; i < shelterItems.length; i += 1) {
+    const item = shelterItems[i];
+    const [sx, sy] = projectToPx(Number(item.displayLat), Number(item.displayLng), zoom);
+    const dx = vx - sx;
+    const dy = vy - sy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < MIN_CLEARANCE_PX) {
+      const angle = dist > 0.5 ? Math.atan2(dy, dx) : -Math.PI / 4;
+      vx = sx + Math.cos(angle) * MIN_CLEARANCE_PX;
+      vy = sy + Math.sin(angle) * MIN_CLEARANCE_PX;
+    }
+  }
+  return unprojectFromPx(vx, vy, zoom);
 }
 
 function getAccuracyTier(accuracyMeters) {
@@ -623,12 +670,19 @@ export default function MapPage() {
     });
 
     if (rankedShelters.length > 0 && !hasFittedBoundsRef.current) {
-      const bounds = L.latLngBounds(rankedShelters.map((s) => [s.lat, s.lng]));
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
+      const allPoints = [
+        ...rankedShelters.map((s) => [s.lat, s.lng]),
+        ...(fleetEnabled
+          ? SIMULATED_VANS_INITIAL.flatMap((v) => v.patrolWaypoints || [v.position])
+          : []),
+      ];
+      const bounds = L.latLngBounds(allPoints);
+      map.fitBounds(bounds, { padding: [64, 64], maxZoom: 12 });
       hasFittedBoundsRef.current = true;
     }
   }, [
     isLiveUnlinked,
+    fleetEnabled,
     fleet.selectedVanId,
     fleet.clearSelectedVan,
     vanNearest?.shelter?.shelter_id,
@@ -675,8 +729,13 @@ export default function MapPage() {
       vanNearest.shelter.lat,
       vanNearest.shelter.lng,
     ];
+    const vanDisplayPos = getVanAvoidanceCoords(
+      fleet.selectedVan.position,
+      scatterLayout.items,
+      mapZoom
+    );
     L.polyline(
-      [fleet.selectedVan.position, targetCoords],
+      [vanDisplayPos, targetCoords],
       {
         color: routeMeta.markerHex,
         weight: 3,
@@ -690,7 +749,15 @@ export default function MapPage() {
         )}`
       )
       .addTo(routeLayer);
-  }, [isLiveUnlinked, fleetEnabled, fleet.selectedVan, vanNearest, displayCoordByShelterId]);
+  }, [
+    isLiveUnlinked,
+    fleetEnabled,
+    fleet.selectedVan,
+    vanNearest,
+    displayCoordByShelterId,
+    scatterLayout.items,
+    mapZoom,
+  ]);
 
   // Persistent GPU-gliding 3D markers for ambient simulated patrol vans
   useEffect(() => {
@@ -706,12 +773,14 @@ export default function MapPage() {
     fleet.vans.forEach((van) => {
       const isVanSelected = fleet.selectedVanId === van.id;
       const heading = Number(van.headingDeg || 0);
-      // 3D van artwork faces bottom-left (West); mirror horizontally when heading East (<= 180)
+      // Side-profile 3D van artwork faces bottom-left (West); mirror horizontally when heading East (<= 180)
       const flipX = heading <= 180 ? -1 : 1;
+      const visualPos = getVanAvoidanceCoords(van.position, scatterLayout.items, mapZoom);
       const existing = vanMarkersRef.current.get(van.id);
 
       if (existing) {
-        existing.setLatLng(van.position);
+        existing._truePos = van.position;
+        existing.setLatLng(visualPos);
         const el = existing.getElement();
         if (el) {
           const ring = el.querySelector(".rb-van-heading-ring");
@@ -747,22 +816,22 @@ export default function MapPage() {
               <span class="rb-van-chevron"></span>
             </div>
             <div class="rb-van-marker ${isVanSelected ? "rb-van-marker--selected" : ""}">
-              <img src="/visuals/rb-van-radar-3d.png" alt="" class="rb-van-pin-img" style="transform:scaleX(${flipX});" />
+              <img src="/visuals/rb-van-side-3d.png" alt="" class="rb-van-pin-img" style="transform:scaleX(${flipX});" />
             </div>
             <span class="rb-van-tag">${escapeHtml(van.shortCode)}</span>
           </div>
         `,
       });
 
-      const vanMarker = L.marker(van.position, { icon: vanIcon, zIndexOffset: 600 });
+      const vanMarker = L.marker(visualPos, { icon: vanIcon, zIndexOffset: 600 });
+      vanMarker._truePos = van.position;
       vanMarker.on("click", () => {
         fleet.selectVan(van.id);
-        const latLng = vanMarker.getLatLng();
-        const nearest = pickNearestShelterForPoint(
-          rankedSheltersRef.current,
-          latLng.lat,
-          latLng.lng
-        );
+        const [tLat, tLng] = vanMarker._truePos || [
+          vanMarker.getLatLng().lat,
+          vanMarker.getLatLng().lng,
+        ];
+        const nearest = pickNearestShelterForPoint(rankedSheltersRef.current, tLat, tLng);
         if (nearest?.shelter) {
           setSelectedShelterId(nearest.shelter.shelter_id);
         }
@@ -773,7 +842,15 @@ export default function MapPage() {
       vanMarker.addTo(vanLayer);
       vanMarkersRef.current.set(van.id, vanMarker);
     });
-  }, [isLiveUnlinked, fleetEnabled, fleet.vans, fleet.selectedVanId, fleet.selectVan]);
+  }, [
+    isLiveUnlinked,
+    fleetEnabled,
+    fleet.vans,
+    fleet.selectedVanId,
+    fleet.selectVan,
+    scatterLayout.items,
+    mapZoom,
+  ]);
 
   const applyLandmarkPreset = (presetId) => {
     if (isLiveUnlinked) return;

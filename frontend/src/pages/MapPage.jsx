@@ -530,6 +530,8 @@ export default function MapPage() {
 
     fleet.vans.forEach((van) => {
       const isVanSelected = fleet.selectedVanId === van.id;
+      const heading = Number(van.headingDeg || 0);
+      const flipX = heading > 180 ? -1 : 1;
       const existing = vanMarkersRef.current.get(van.id);
 
       if (existing) {
@@ -538,11 +540,15 @@ export default function MapPage() {
         if (el) {
           const ring = el.querySelector(".rb-van-heading-ring");
           if (ring) {
-            ring.style.transform = `rotate(${Number(van.headingDeg || 0)}deg)`;
+            ring.style.transform = `rotate(${heading}deg)`;
           }
           const badge = el.querySelector(".rb-van-marker");
           if (badge) {
             badge.classList.toggle("rb-van-marker--selected", isVanSelected);
+          }
+          const img = el.querySelector(".rb-van-pin-img");
+          if (img) {
+            img.style.transform = `scaleX(${flipX})`;
           }
           const pulse = el.querySelector(".rb-van-pulse");
           if (pulse) {
@@ -554,16 +560,17 @@ export default function MapPage() {
 
       const vanIcon = L.divIcon({
         className: "rb-van-leaflet-icon",
-        iconSize: [46, 46],
-        iconAnchor: [23, 23],
+        iconSize: [54, 54],
+        iconAnchor: [27, 27],
         html: `
           <div class="rb-van-wrap" title="SIMULATION (Client-Side Motion): ${escapeHtml(van.label)} — click to route">
             <div class="rb-van-pulse" style="display:${isVanSelected ? "block" : "none"};"></div>
-            <div class="rb-van-heading-ring" style="transform:rotate(${Number(van.headingDeg || 0)}deg);">
+            <div class="rb-van-heading-ring" style="transform:rotate(${heading}deg);">
+              <span class="rb-van-nav-cone"></span>
               <span class="rb-van-chevron"></span>
             </div>
             <div class="rb-van-marker ${isVanSelected ? "rb-van-marker--selected" : ""}">
-              <img src="/visuals/rb-van-pin.png" alt="" class="rb-van-pin-img" />
+              <img src="/visuals/rb-van-pin.png" alt="" class="rb-van-pin-img" style="transform:scaleX(${flipX});" />
             </div>
             <span class="rb-van-tag">${escapeHtml(van.shortCode)}</span>
           </div>

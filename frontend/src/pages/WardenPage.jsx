@@ -370,6 +370,7 @@ export default function WardenPage() {
         </Banner>
       )}
       <Card
+        className="rb-enter rb-enter--1"
         title="Warden Operations Console"
         subtitle="Confirm 2-hour shelter capacity heartbeat and verify arriving patrol vans"
         actions={
@@ -437,6 +438,7 @@ export default function WardenPage() {
       </Card>
 
       <Card
+        className="rb-enter rb-enter--2"
         title={`Incoming Holds Queue (${selectedShelterId})`}
         subtitle="Sorted by soonest expiration; polled every 4s (paused when tab is hidden)"
         actions={
@@ -501,7 +503,7 @@ export default function WardenPage() {
       </Card>
 
       <Card
-        className="rb-sticker-host"
+        className="rb-sticker-host rb-enter rb-enter--3"
         title={`Live Bed Grid (${selectedShelterId})`}
         subtitle="Symbolic bed state refreshed on poll (4s) and immediately upon check-in (pickup codes stay hidden)"
       >

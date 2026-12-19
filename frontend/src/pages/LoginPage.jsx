@@ -155,8 +155,9 @@ export default function LoginPage() {
       )}
 
       <div className="rb-login-editorial">
-        <aside className="rb-grid-backdrop rb-sticker-host">
-          <div>
+        <aside className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1">
+          <div className="rb-snow-field" aria-hidden="true" />
+          <div style={{ position: "relative", zIndex: 2 }}>
             <div className="rb-row" style={{ justifyContent: "space-between", marginBottom: "18px" }}>
               <div className="rb-row">
                 <WinterRescueEmblem size={34} />
@@ -179,12 +180,14 @@ export default function LoginPage() {
             <div className="rb-trust-pills">
               <span className="rb-trust-pill">Atomic DynamoDB Locks</span>
               <span className="rb-trust-pill">2-Hr Warden Heartbeat</span>
-              <span className="rb-trust-pill">15m Auto-Release Timer</span>
+              <span className="rb-trust-pill rb-lantern-pill">15m Auto-Release Timer</span>
             </div>
           </div>
 
           <div
             style={{
+              position: "relative",
+              zIndex: 2,
               borderTop: "1px solid var(--border)",
               paddingTop: "12px",
               paddingRight: "76px",
@@ -202,7 +205,7 @@ export default function LoginPage() {
           />
         </aside>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <div className="rb-enter rb-enter--2" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
           <Card
           title={
             mode === "signin"
@@ -354,7 +357,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <Card>
+      <Card className="rb-enter rb-enter--3">
         <div className="rb-row" style={{ justifyContent: "space-between" }}>
           <div className="rb-row">
             <StatusTag

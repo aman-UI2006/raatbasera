@@ -768,6 +768,7 @@ export default function MapPage() {
       )}
 
       <Card
+        className="rb-enter rb-enter--1"
         title={isLiveUnlinked ? "Real-Location Prototype Map (Unlinked)" : "Delhi-NCR Shelter Map"}
         subtitle={
           isLiveUnlinked
@@ -987,10 +988,12 @@ export default function MapPage() {
               </Banner>
 
               <Card
+                className="rb-frost-card rb-enter rb-enter--2"
                 title="Real Location Telemetry"
                 subtitle="Client-side coordinates only — no synthetic shelter inventory shown"
               >
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
+                <div className="rb-snow-field" aria-hidden="true" />
+                <div style={{ position: "relative", zIndex: 2, display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
                   <UnlinkedMapIllustration />
                   <div>
                     Origin Mode: <strong className="rb-mono">{originMode}</strong>

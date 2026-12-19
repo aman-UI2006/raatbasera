@@ -481,6 +481,7 @@ export default function WarRoomPage() {
       ) : (
         <>
           <Card
+            className="rb-block-grid rb-enter rb-enter--1"
             title={
               isSandbox
                 ? "Concurrency Race-Condition War Room"
@@ -708,6 +709,7 @@ export default function WarRoomPage() {
       )}
 
       <Card
+        className="rb-enter rb-enter--2"
         title="Live AWS Telemetry Log"
         subtitle="Measured client-to-API Gateway-to-DynamoDB round-trip latency"
         actions={

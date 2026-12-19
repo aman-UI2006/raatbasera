@@ -196,6 +196,7 @@ export default function ShelterDetailPage() {
       )}
 
       <Card
+        className="rb-enter rb-enter--1"
         title={shelter ? `${shelter.shelter_id} — ${shelter.name}` : `Shelter ${id}`}
         subtitle={
           shelter
@@ -407,11 +408,11 @@ export default function ShelterDetailPage() {
           <p className="rb-muted">Loading 12-bed grid...</p>
         ) : (
           <div className="rb-seatmap-bay">
-            {ZONES.map((zone) => {
+            {ZONES.map((zone, idx) => {
               const zoneBeds = beds.filter((b) => b.zone === zone.key);
               const openInZone = zoneBeds.filter((b) => b.status === "AVAILABLE").length;
               return (
-                <div key={zone.key} className="rb-zone-block">
+                <div key={zone.key} className={`rb-zone-block rb-enter rb-enter--${Math.min(idx + 1, 4)}`}>
                   <div className="rb-zone-header">
                     <div className="rb-zone-title">{zone.label}</div>
                     <span className="rb-zone-count rb-mono rb-tabular">

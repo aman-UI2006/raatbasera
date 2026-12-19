@@ -6,6 +6,7 @@ import BedTile from "../components/ui/BedTile.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import PageGuideBar from "../components/PageGuideBar.jsx";
 import { ZONES, formatHeartbeatAge } from "../config/statusMap.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
@@ -212,6 +213,30 @@ export default function ShelterDetailPage() {
           Inspecting seeded reference shelter <strong>{id}</strong> — not live municipal inventory.
         </Banner>
       )}
+
+      <PageGuideBar
+        title={`Shelter ${id} Guide`}
+        guideSteps={[
+          "Select up to 3 open beds (max 3) across Senior, Family, and General zones below.",
+          "Stale Warden heartbeats (>2h) turn a shelter Unverified and disable Hold Selected Beds.",
+          isWarden
+            ? "Open Warden Console to send a heartbeat (<2h) so volunteers can place holds."
+            : isUnverified
+            ? "Verify this shelter in Warden Console with a Wardens account before placing holds."
+            : "Click Hold Selected Beds to lock atomically via TransactWriteItems.",
+        ]}
+        action={
+          isUnverified && isWarden ? (
+            <Link className="rb-btn rb-btn-sm rb-btn-primary" to="/warden" state={{ from: `/shelters/${id}` }}>
+              Open Warden Console →
+            </Link>
+          ) : isUnverified && authMode === "sandbox" ? (
+            <Link className="rb-btn rb-btn-sm rb-btn-primary" to="/login">
+              Sign in as Warden →
+            </Link>
+          ) : null
+        }
+      />
 
       <Card
         className="rb-enter rb-enter--1"

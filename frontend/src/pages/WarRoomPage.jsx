@@ -15,6 +15,7 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import PageGuideBar from "../components/PageGuideBar.jsx";
 import { formatHeartbeatAge } from "../config/statusMap.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
@@ -490,6 +491,16 @@ export default function WarRoomPage() {
         </Card>
       ) : (
         <>
+          <PageGuideBar
+            title="War Room Guide"
+            guideSteps={[
+              "4-step lock flow: Patrol Van POST /holds -> API Gateway JWT -> DynamoDB TransactWriteItems -> Step Functions timer.",
+              isSandbox
+                ? "Click Fire Same-Millisecond Race (Van #1 vs Van #2) so one van locks 200 OK while the rival gets 409 Conflict + fallback."
+                : "Click Test Own-Session 409 Contention to send 2 parallel POST /holds with your JWT and compare 200 vs 409.",
+              "Review Live AWS Telemetry Log below for real HTTP statuses and round-trip millisecond latency.",
+            ]}
+          />
           <Card
             className="rb-block-grid rb-enter rb-enter--1"
             title={

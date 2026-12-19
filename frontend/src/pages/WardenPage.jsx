@@ -12,6 +12,7 @@ import Banner from "../components/ui/Banner.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
+import PageGuideBar from "../components/PageGuideBar.jsx";
 import { BED_STATUS_MAP, ZONES, formatHeartbeatAge } from "../config/statusMap.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
@@ -385,6 +386,14 @@ export default function WardenPage() {
           Managing seeded reference shelters (SH-01..SH-06) — not live official municipal data.
         </Banner>
       )}
+      <PageGuideBar
+        title="Warden Console Guide"
+        guideSteps={[
+          "Tap Confirm Open (2-Hr Heartbeat) to mark the selected shelter Verified so beds can be held.",
+          "Incoming holds and the 12-bed grid refresh every 4s and pause automatically when the tab is hidden.",
+          "RBAC enforced: Warden Console stays hidden for Volunteers (403 on Warden routes); enter 4-digit codes on arrival.",
+        ]}
+      />
       <Card
         className="rb-enter rb-enter--1"
         title="Warden Operations Console"

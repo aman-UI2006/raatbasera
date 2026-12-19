@@ -1069,18 +1069,90 @@ a:hover {
   outline-offset: 2px;
 }
 
-.rb-hero-split {
+.rb-hero-headline-row {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: minmax(0, 1.15fr) auto;
   gap: 20px;
   align-items: center;
 }
 
-@media (max-width: 900px) {
-  .rb-hero-split {
+.rb-hero-copy {
+  min-width: 0;
+}
+
+.rb-hero-lockup-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-right: 6px;
+}
+
+.rb-bilingual-lockup--hero {
+  padding: 16px 26px;
+  box-shadow: 5px 5px 0 var(--offset-shadow);
+}
+
+.rb-bilingual-lockup--hero:hover {
+  box-shadow: 6px 6px 0 var(--offset-shadow);
+}
+
+.rb-bilingual-lockup--hero .rb-bilingual-hi {
+  font-size: clamp(26px, 3vw, 34px);
+}
+
+.rb-bilingual-lockup--hero .rb-bilingual-en {
+  font-size: 14px;
+  letter-spacing: 0.16em;
+  padding-top: 5px;
+  margin-top: 5px;
+}
+
+.rb-logo-quote {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--offset-shadow);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: 2px 2px 0 var(--offset-shadow);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+
+.rb-logo-quote-sep {
+  font-family: var(--font-mono);
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.rb-logo-quote-verified {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1.5px solid var(--offset-shadow);
+  border-radius: 4px;
+  background: var(--lantern-glow);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ink-primary);
+}
+
+@media (max-width: 640px) {
+  .rb-hero-headline-row {
     grid-template-columns: 1fr;
+    align-items: flex-start;
+  }
+
+  .rb-hero-lockup-slot {
+    justify-content: flex-start;
+    padding-right: 0;
   }
 }
 

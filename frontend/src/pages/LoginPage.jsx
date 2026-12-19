@@ -209,14 +209,15 @@ export default function LoginPage() {
       <div className="rb-login-editorial">
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
-          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
-            <div className="rb-row" style={{ gap: "14px" }}>
+          <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between", alignItems: "center" }}>
+            <div className="rb-row" style={{ gap: "14px", alignItems: "center" }}>
               <WinterRescueEmblem size={64} />
-              <div className="rb-bilingual-lockup" aria-label="RaatBasera bilingual mark">
-                <div className="rb-bilingual-text">
-                  <span className="rb-bilingual-hi">रात बसेरा</span>
-                  <span className="rb-bilingual-en">RAATBASERA</span>
-                </div>
+              <div className="rb-logo-quote" aria-label="रात का सहारा. / VERIFIED. / Every Night.">
+                <span className="rb-logo-quote-hi">रात का सहारा.</span>
+                <span className="rb-logo-quote-sep" aria-hidden="true">/</span>
+                <span className="rb-logo-quote-verified">VERIFIED.</span>
+                <span className="rb-logo-quote-sep" aria-hidden="true">/</span>
+                <span className="rb-logo-quote-en">Every Night.</span>
               </div>
             </div>
             <span className="rb-region-pill">
@@ -225,8 +226,8 @@ export default function LoginPage() {
             </span>
           </div>
 
-          <div className="rb-hero-split">
-            <div>
+          <div className="rb-hero-headline-row">
+            <div className="rb-hero-copy">
               <h1 className="rb-hero-title rb-hero-stacked" style={{ marginBottom: "12px" }}>
                 <span>Every Bed</span>
                 <span>
@@ -240,11 +241,21 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <section
-              ref={sandboxRef}
-              className={`rb-sandbox-spotlight ${sandboxFocusPulse ? "rb-sandbox-spotlight--pulse" : ""}`.trim()}
-              aria-label="1-Click Simulation Sandbox"
-            >
+            <div className="rb-hero-lockup-slot">
+              <div className="rb-bilingual-lockup rb-bilingual-lockup--hero" aria-label="RaatBasera bilingual mark">
+                <div className="rb-bilingual-text">
+                  <span className="rb-bilingual-hi">रात बसेरा</span>
+                  <span className="rb-bilingual-en">RAATBASERA</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <section
+            ref={sandboxRef}
+            className={`rb-sandbox-spotlight ${sandboxFocusPulse ? "rb-sandbox-spotlight--pulse" : ""}`.trim()}
+            aria-label="1-Click Simulation Sandbox"
+          >
               <div className="rb-sandbox-header">
                 <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
                   <h2 className="rb-sandbox-title">1-CLICK SIMULATION SANDBOX</h2>
@@ -290,7 +301,6 @@ export default function LoginPage() {
                 Concurrency Verified · 15s Demo TTL · 403 Role-Based Guardrails · Step Functions Auto-Release
               </div>
             </section>
-          </div>
 
           <div className="rb-hero-lower-rule">
             <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>

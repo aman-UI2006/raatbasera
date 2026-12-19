@@ -523,13 +523,20 @@ export default function ShelterDetailPage() {
                 </div>
               </div>
 
-              <Button
-                variant="primary"
-                disabled={!selectedBeds.length || submitting || isUnverified}
-                onClick={() => submitHold(selectedBeds)}
-              >
-                {submitting ? "Locking Atomically..." : "Hold Selected Beds"}
-              </Button>
+              <div className="rb-dock-cta-wrap">
+                {isUnverified && (
+                  <p className="rb-dock-unverified-note" role="note">
+                    Warden heartbeat (&lt;2h) required before beds can be held.
+                  </p>
+                )}
+                <Button
+                  variant="primary"
+                  disabled={!selectedBeds.length || submitting || isUnverified}
+                  onClick={() => submitHold(selectedBeds)}
+                >
+                  {submitting ? "Locking Atomically..." : "Hold Selected Beds"}
+                </Button>
+              </div>
             </div>
           </div>
         )}

@@ -46,8 +46,13 @@ export default function MapPage() {
     isSimulationMode,
     enterSimulationMode,
     exitSimulationMode,
+    signOut,
   } = useAuth();
   const fleetEnabled = isSimulationMode || authMode === "sandbox";
+  const speechSupported =
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof window.SpeechSynthesisUtterance === "function";
 
   const [selectedPreset, setSelectedPreset] = useState(() =>
     isLiveUnlinked ? "" : DELHI_NCR_PRESETS[0].id
@@ -81,6 +86,10 @@ export default function MapPage() {
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [selectedShelterId, setSelectedShelterId] = useState(null);
+  const [unverifiedBannerDismissed, setUnverifiedBannerDismissed] = useState(false);
+  const [isSpeakingGuide, setIsSpeakingGuide] = useState(false);
+  const [guideCaptionIdx, setGuideCaptionIdx] = useState(null);
+  const speechSessionRef = useRef(0);
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -206,6 +215,94 @@ export default function MapPage() {
     [rawShelters, origin.lat, origin.lng]
   );
   rankedSheltersRef.current = rankedShelters;
+
+  const verifiedCount = useMemo(
+    () => rankedShelters.filter((s) => s.verified_status === "VERIFIED").length,
+    [rankedShelters]
+  );
+  const allSheltersUnverified = Boolean(
+    !isLiveUnlinked && !loading && rankedShelters.length > 0 && verifiedCount === 0
+  );
+
+  const guideCaptions = useMemo(
+    () => [
+      "(a) This map shows live Delhi-NCR shelter statuses (Verified, Unverified, or Full) and simulated patrol vans.",
+      "(b) Shelters show Unverified when no Warden capacity heartbeat arrived within 2 hours, blocking new bed holds.",
+      isWarden || authMode === "sandbox"
+        ? "(c) Open Warden Console as a Warden, or switch to the Warden sandbox on Sign In, and tap Confirm Open (2-Hr Heartbeat)."
+        : "(c) A provisioned Warden must confirm capacity in Warden Console (<2h heartbeat) before beds can be held.",
+    ],
+    [authMode, isWarden]
+  );
+
+  const stopGuideSpeech = useCallback(() => {
+    speechSessionRef.current += 1;
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeakingGuide(false);
+    setGuideCaptionIdx(null);
+  }, []);
+
+  const handleToggleGuideSpeech = useCallback(() => {
+    if (!speechSupported) return;
+    if (isSpeakingGuide) {
+      stopGuideSpeech();
+      return;
+    }
+
+    const sessionId = speechSessionRef.current + 1;
+    speechSessionRef.current = sessionId;
+    window.speechSynthesis.cancel();
+    setIsSpeakingGuide(true);
+
+    const speakStep = (stepIdx) => {
+      if (speechSessionRef.current !== sessionId || stepIdx >= guideCaptions.length) {
+        if (speechSessionRef.current === sessionId) {
+          setIsSpeakingGuide(false);
+          setGuideCaptionIdx(null);
+        }
+        return;
+      }
+
+      const utterance = new window.SpeechSynthesisUtterance(guideCaptions[stepIdx]);
+      utterance.rate = 1;
+      utterance.onstart = () => {
+        if (speechSessionRef.current === sessionId) {
+          setGuideCaptionIdx(stepIdx);
+        }
+      };
+      utterance.onend = () => speakStep(stepIdx + 1);
+      utterance.onerror = () => {
+        if (speechSessionRef.current === sessionId) {
+          setIsSpeakingGuide(false);
+          setGuideCaptionIdx(null);
+        }
+      };
+      setGuideCaptionIdx(stepIdx);
+      window.speechSynthesis.speak(utterance);
+    };
+
+    speakStep(0);
+  }, [guideCaptions, isSpeakingGuide, speechSupported, stopGuideSpeech]);
+
+  useEffect(() => {
+    if (verifiedCount > 0) {
+      setUnverifiedBannerDismissed(false);
+    }
+    if (!allSheltersUnverified) {
+      stopGuideSpeech();
+    }
+  }, [allSheltersUnverified, stopGuideSpeech, verifiedCount]);
+
+  useEffect(() => {
+    return () => {
+      speechSessionRef.current += 1;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   const nearestVerified = useMemo(
     () =>
@@ -965,6 +1062,75 @@ export default function MapPage() {
             <Banner tone="danger" title="Failed to Load Shelters">
               {error.message}
             </Banner>
+          </div>
+        )}
+
+        {allSheltersUnverified && !unverifiedBannerDismissed && (
+          <div className="rb-unverified-guide-strip" role="status" aria-label="Unverified shelter guidance">
+            <div className="rb-unverified-guide-top">
+              <div>
+                <div className="rb-banner-title">
+                  All shelters are currently unverified (&gt;2h heartbeat). Verify one in Warden Console to test atomic bed holds.
+                </div>
+                <div className="rb-voice-caption-line" aria-live="polite">
+                  {guideCaptionIdx !== null ? guideCaptions[guideCaptionIdx] : guideCaptions[0]}
+                </div>
+              </div>
+              <div className="rb-unverified-guide-actions">
+                <Button
+                  size="sm"
+                  disabled={!speechSupported}
+                  title={
+                    speechSupported
+                      ? "Listen to or stop the 3-step map guide"
+                      : "Browser speech synthesis is unavailable"
+                  }
+                  onClick={handleToggleGuideSpeech}
+                >
+                  {isSpeakingGuide ? "Stop" : "Listen to Guide"}
+                </Button>
+                {isWarden ? (
+                  <Link
+                    className="rb-btn rb-btn-sm rb-btn-primary"
+                    to="/warden"
+                    state={{ from: "/map" }}
+                    onClick={stopGuideSpeech}
+                  >
+                    Open Warden Console →
+                  </Link>
+                ) : authMode === "sandbox" ? (
+                  <Link
+                    className="rb-btn rb-btn-sm rb-btn-primary"
+                    to="/login"
+                    onClick={stopGuideSpeech}
+                  >
+                    Sign in as Warden →
+                  </Link>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      stopGuideSpeech();
+                      signOut();
+                      navigate("/login", { replace: true });
+                    }}
+                  >
+                    Sign in as Warden →
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  aria-label="Dismiss unverified shelters notice"
+                  onClick={() => {
+                    stopGuideSpeech();
+                    setUnverifiedBannerDismissed(true);
+                  }}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
           </div>
         )}
 

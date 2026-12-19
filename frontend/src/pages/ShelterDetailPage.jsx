@@ -406,52 +406,124 @@ export default function ShelterDetailPage() {
         {loading && beds.length === 0 ? (
           <p className="rb-muted">Loading 12-bed grid...</p>
         ) : (
-          ZONES.map((zone) => {
-            const zoneBeds = beds.filter((b) => b.zone === zone.key);
-            return (
-              <div key={zone.key} className="rb-zone-block">
-                <div className="rb-zone-title">{zone.label}</div>
-                <div className="rb-bed-grid">
-                  {zoneBeds.map((bed) => (
-                    <BedTile
-                      key={bed.label}
-                      bed={bed}
-                      selected={selectedBeds.includes(bed.label)}
-                      disabled={!isVolunteer || isUnverified || submitting}
-                      onToggle={toggleBed}
-                    />
-                  ))}
+          <div className="rb-seatmap-bay">
+            <div className="rb-bay-header">
+              <svg viewBox="0 0 460 36" fill="none" aria-hidden="true">
+                <path
+                  d="M24 28 C145 6, 315 6, 436 28"
+                  stroke="#94a3b8"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M52 32 C160 14, 300 14, 408 32"
+                  stroke="#cbd5e1"
+                  strokeWidth="1.5"
+                  strokeDasharray="5 5"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <div className="rb-bay-label">Shelter Bay / Check-In Desk</div>
+            </div>
+
+            {ZONES.map((zone) => {
+              const zoneBeds = beds.filter((b) => b.zone === zone.key);
+              const openInZone = zoneBeds.filter((b) => b.status === "AVAILABLE").length;
+              return (
+                <div key={zone.key} className="rb-zone-block">
+                  <div className="rb-zone-header">
+                    <div className="rb-zone-title">{zone.label}</div>
+                    <span className="rb-zone-count rb-mono rb-tabular">
+                      {openInZone}/{zoneBeds.length} open
+                    </span>
+                  </div>
+                  <div className="rb-bed-grid">
+                    {zoneBeds.map((bed) => (
+                      <BedTile
+                        key={bed.label}
+                        bed={bed}
+                        selected={selectedBeds.includes(bed.label)}
+                        disabled={!isVolunteer || isUnverified || submitting}
+                        onToggle={toggleBed}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
 
         {isVolunteer && (
           <div className="rb-sticky-dock">
-            <div className="rb-row">
-              <label className="rb-row" style={{ cursor: "pointer" }}>
-                <input
-                  type="checkbox"
-                  checked={demoMode}
-                  onChange={(e) => setDemoMode(e.target.checked)}
-                />
-                <span>
-                  Demo Timer ({demoMode ? "15s Demo" : "15m Prod"})
+            <div className="rb-dock-left">
+              <div className="rb-dock-chips" aria-label="Selected beds">
+                <span className="rb-muted rb-tabular" style={{ fontSize: "12px", fontWeight: 600 }}>
+                  Selected ({selectedBeds.length}/3):
                 </span>
-              </label>
-              <span className="rb-muted rb-tabular" style={{ fontSize: "12px" }}>
-                Selected ({selectedBeds.length}/3):{" "}
-                <strong className="rb-mono">{selectedBeds.join(", ") || "None"}</strong>
-              </span>
+                {selectedBeds.length === 0 ? (
+                  <span className="rb-muted" style={{ fontSize: "12px" }}>
+                    Tap up to 3 available beds above
+                  </span>
+                ) : (
+                  selectedBeds.map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="rb-bed-chip"
+                      disabled={submitting}
+                      title={`Remove ${label}`}
+                      onClick={() => toggleBed(label)}
+                    >
+                      <span>{label}</span>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
-            <Button
-              variant="primary"
-              disabled={!selectedBeds.length || submitting || isUnverified}
-              onClick={() => submitHold(selectedBeds)}
-            >
-              {submitting ? "Locking Atomically..." : "Hold Selected Beds"}
-            </Button>
+
+            <div className="rb-dock-right">
+              <div className="rb-dock-timer">
+                <label className="rb-row" style={{ cursor: "pointer", gap: "6px", fontSize: "12px" }}>
+                  <input
+                    type="checkbox"
+                    checked={demoMode}
+                    onChange={(e) => setDemoMode(e.target.checked)}
+                  />
+                  <span>
+                    Demo Timer ({demoMode ? "15s Demo" : "15m Prod"})
+                  </span>
+                  {activeHold && (
+                    <strong className="rb-mono rb-tabular" style={{ marginLeft: "auto" }}>
+                      {remainingSec > 0 ? formatCountdown(remainingSec) : "00:00"}
+                    </strong>
+                  )}
+                </label>
+                <div className="rb-countdown-track" style={{ marginTop: 0 }} aria-hidden="true">
+                  <div
+                    className="rb-countdown-fill"
+                    style={{
+                      transform: `scaleX(${activeHold ? countdownScale : selectedBeds.length > 0 ? 1 : 0})`,
+                      opacity: activeHold || selectedBeds.length > 0 ? 1 : 0.25,
+                      backgroundColor: activeHold
+                        ? remainingSec <= 5
+                          ? "var(--status-unverified)"
+                          : "var(--status-verified)"
+                        : "var(--accent)",
+                    }}
+                  />
+                </div>
+              </div>
+
+              <Button
+                variant="primary"
+                disabled={!selectedBeds.length || submitting || isUnverified}
+                onClick={() => submitHold(selectedBeds)}
+              >
+                {submitting ? "Locking Atomically..." : "Hold Selected Beds"}
+              </Button>
+            </div>
           </div>
         )}
       </Card>

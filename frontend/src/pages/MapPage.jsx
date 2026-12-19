@@ -110,6 +110,8 @@ export default function MapPage() {
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [copiedCoords, setCopiedCoords] = useState(false);
+  const [showInspector, setShowInspector] = useState(false);
+  const [selectedShelterId, setSelectedShelterId] = useState(null);
   const [telemetry, setTelemetry] = useState(() => getTelemetryLog());
 
   const mapContainerRef = useRef(null);
@@ -158,6 +160,8 @@ export default function MapPage() {
       hasFittedBoundsRef.current = false;
       setFallbackActive(false);
       setGeoMessage("");
+      setShowInspector(false);
+      setSelectedShelterId(null);
       if (originMode === "landmark_preset") {
         setSelectedPreset("");
         setOriginMode("unshared");
@@ -235,6 +239,22 @@ export default function MapPage() {
         (s) => s.verified_status === "VERIFIED" && Number(s.available_beds || 0) > 0
       ) || null,
     [rankedShelters]
+  );
+
+  const verifiedOpenCount = useMemo(
+    () =>
+      rankedShelters.filter(
+        (s) => s.verified_status === "VERIFIED" && Number(s.available_beds || 0) > 0
+      ).length,
+    [rankedShelters]
+  );
+
+  const activeRouteShelter = useMemo(
+    () =>
+      (selectedShelterId
+        ? rankedShelters.find((s) => s.shelter_id === selectedShelterId)
+        : null) || nearestVerified,
+    [nearestVerified, rankedShelters, selectedShelterId]
   );
 
   const filteredShelters = useMemo(
@@ -364,30 +384,31 @@ export default function MapPage() {
       return;
     }
 
-    if (nearestVerified) {
+    if (activeRouteShelter) {
       L.polyline(
         [
           [origin.lat, origin.lng],
-          [nearestVerified.lat, nearestVerified.lng],
+          [activeRouteShelter.lat, activeRouteShelter.lng],
         ],
         {
           color: "#15803d",
-          weight: 2,
+          weight: 2.5,
           dashArray: "6 6",
-          opacity: 0.75,
+          opacity: 0.8,
         }
       ).addTo(layer);
     }
 
     rankedShelters.forEach((s) => {
       const styleMeta = SHELTER_STATUS_MAP[s.display_status] || SHELTER_STATUS_MAP.UNVERIFIED;
+      const isRouteSelected = activeRouteShelter?.shelter_id === s.shelter_id;
       const icon = L.divIcon({
         className: "",
         iconSize: [28, 28],
         iconAnchor: [14, 14],
-        html: `<div class="rb-marker-pin" style="background:${styleMeta.markerHex};">${Number(
-          s.available_beds
-        )}</div>`,
+        html: `<div class="rb-marker-pin" style="background:${styleMeta.markerHex};${
+          isRouteSelected ? "outline:2px solid #1d4ed8;outline-offset:2px;" : ""
+        }">${Number(s.available_beds)}</div>`,
       });
 
       const popupHtml = `
@@ -408,6 +429,9 @@ export default function MapPage() {
       `;
 
       const marker = L.marker([s.lat, s.lng], { icon }).bindPopup(popupHtml);
+      marker.on("click", () => {
+        setSelectedShelterId(s.shelter_id);
+      });
       marker.on("popupopen", (e) => {
         const btn = e.popup.getElement()?.querySelector("[data-shelter-nav]");
         if (btn) {
@@ -424,8 +448,10 @@ export default function MapPage() {
       shelterMarkersRef.current.set(s.shelter_id, marker);
     });
 
-    // Render simulated patrol vans & dashed route overlays (SIMULATION Client-Side Motion)
-    if (fleetEnabled) {
+    // Render simulated patrol vans & dashed route overlays only when Inspector is open or a scenario is active
+    const showFleetOverlays =
+      fleetEnabled && (showInspector || fleet.isPlaying || fleet.vans.some((v) => v.status !== "idle"));
+    if (showFleetOverlays) {
       fleet.vans.forEach((van) => {
         const color = VAN_STATUS_COLORS[van.status] || "#1d4ed8";
         const target = van.targetShelterId
@@ -492,7 +518,7 @@ export default function MapPage() {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12 });
       hasFittedBoundsRef.current = true;
     }
-  }, [isLiveUnlinked, fleetEnabled, fleet.vans, rankedShelters, nearestVerified, origin, originMode, navigate]);
+  }, [isLiveUnlinked, fleetEnabled, showInspector, fleet.isPlaying, fleet.vans, rankedShelters, activeRouteShelter, origin, originMode, navigate]);
 
   const applyLandmarkPreset = (presetId) => {
     if (isLiveUnlinked) return;
@@ -689,6 +715,7 @@ export default function MapPage() {
   const handleFocusNearestVerified = () => {
     const map = mapInstanceRef.current;
     if (!map || !nearestVerified) return;
+    setSelectedShelterId(nearestVerified.shelter_id);
     const bounds = L.latLngBounds([
       [origin.lat, origin.lng],
       [nearestVerified.lat, nearestVerified.lng],
@@ -798,6 +825,12 @@ export default function MapPage() {
                     ? `Nearest Verified (${nearestVerified.shelter_id})`
                     : "No Verified Open"}
                 </Button>
+                <Button
+                  variant={showInspector ? "primary" : "secondary"}
+                  onClick={() => setShowInspector((prev) => !prev)}
+                >
+                  {showInspector ? "Hide Inspector" : "Inspector"}
+                </Button>
                 <Button onClick={refreshNow}>Refresh</Button>
               </>
             )}
@@ -865,7 +898,10 @@ export default function MapPage() {
                   </span>
                 ) : (
                   <span className="rb-muted" style={{ fontSize: "12px" }}>
-                    Patrol vans &amp; dashed routes are <strong>SIMULATION (Client-Side Motion)</strong>.
+                    {activeRouteShelter
+                      ? `Route highlighted: ${activeRouteShelter.shelter_id} (${activeRouteShelter.displayDistanceKm} km)`
+                      : "Select a shelter to highlight its route"}
+                    {showInspector ? " — Vans: SIMULATION (Client-Side Motion)" : ""}
                   </span>
                 )}
               </div>
@@ -964,48 +1000,62 @@ export default function MapPage() {
                 {!loading && filteredShelters.length === 0 && (
                   <p className="rb-muted">No shelters match the selected filter.</p>
                 )}
-                {filteredShelters.map((s) => (
-                  <div key={s.shelter_id} className="rb-shelter-item">
-                    <div className="rb-row" style={{ justifyContent: "space-between" }}>
-                      <div>
-                        <strong className="rb-mono">{s.shelter_id}</strong>{" "}
-                        <strong>{s.name}</strong>
+                {filteredShelters.map((s) => {
+                  const isRouteSelected = activeRouteShelter?.shelter_id === s.shelter_id;
+                  return (
+                    <div
+                      key={s.shelter_id}
+                      className="rb-shelter-item"
+                      onClick={() => setSelectedShelterId(s.shelter_id)}
+                      style={{
+                        cursor: "pointer",
+                        borderColor: isRouteSelected ? "var(--accent)" : undefined,
+                      }}
+                    >
+                      <div className="rb-row" style={{ justifyContent: "space-between" }}>
+                        <div>
+                          <strong className="rb-mono">{s.shelter_id}</strong>{" "}
+                          <strong>{s.name}</strong>
+                        </div>
+                        <StatusTag status={s.display_status} />
                       </div>
-                      <StatusTag status={s.display_status} />
-                    </div>
 
-                    <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                      <span>
-                        Open: <strong>{s.available_beds}</strong> / {s.total_beds} (S:{" "}
-                        {s.available_by_zone?.Senior ?? 0} / F: {s.available_by_zone?.Family ?? 0} / G:{" "}
-                        {s.available_by_zone?.General ?? 0})
-                      </span>
-                      <span className="rb-mono">
-                        <strong>{s.displayDistanceKm} km</strong> ({s.bearing.cardinal} {s.bearing.degrees}°)
-                      </span>
-                    </div>
+                      <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
+                        <span>
+                          Open: <strong>{s.available_beds}</strong>/{s.total_beds} ·{" "}
+                          <span className="rb-mono">
+                            S:{s.available_by_zone?.Senior ?? 0} F:{s.available_by_zone?.Family ?? 0} G:
+                            {s.available_by_zone?.General ?? 0}
+                          </span>
+                        </span>
+                        <span className="rb-mono">
+                          <strong>{s.displayDistanceKm} km</strong> ({s.bearing.cardinal} {s.bearing.degrees}°)
+                        </span>
+                      </div>
 
-                    <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                      <span className="rb-muted">
-                        ETA: {s.etaBand.label} | Heartbeat: {formatHeartbeatAge(s.last_verified_at)}
-                      </span>
-                      <Link
-                        className="rb-btn rb-btn-sm rb-btn-primary"
-                        to={`/shelters/${s.shelter_id}`}
-                        state={{ from: "/map" }}
-                      >
-                        Inspect Beds
-                      </Link>
+                      <div className="rb-row" style={{ justifyContent: "space-between", fontSize: "12px" }}>
+                        <span className="rb-muted">
+                          ETA: {s.etaBand.label} · Heartbeat: {formatHeartbeatAge(s.last_verified_at)}
+                        </span>
+                        <Link
+                          className="rb-btn rb-btn-sm rb-btn-primary"
+                          to={`/shelters/${s.shelter_id}`}
+                          state={{ from: "/map" }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Inspect Beds
+                        </Link>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
         </div>
       </Card>
 
-      {fleetEnabled && (
+      {fleetEnabled && showInspector && (
         <div className="rb-grid-2">
           <Card
             title="Simulated Fleet Drawer"
@@ -1034,26 +1084,33 @@ export default function MapPage() {
             }
           >
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {verifiedOpenCount === 0 && (
+                <Banner tone="warning" title="Scenarios Paused">
+                  No VERIFIED open shelters currently available — wait for a Warden heartbeat or
+                  re-seed before running dispatch/race/expiry scenarios.
+                </Banner>
+              )}
+
               <div className="rb-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
                 <div className="rb-row" style={{ flexWrap: "wrap" }}>
                   <Button
                     size="sm"
                     variant="primary"
-                    disabled={rankedShelters.length === 0}
+                    disabled={verifiedOpenCount === 0}
                     onClick={() => fleet.dispatchNearestVan()}
                   >
                     Dispatch Nearest Van
                   </Button>
                   <Button
                     size="sm"
-                    disabled={rankedShelters.length === 0}
+                    disabled={verifiedOpenCount === 0}
                     onClick={fleet.triggerRaceScenario}
                   >
                     Trigger 2-Van 409 Race
                   </Button>
                   <Button
                     size="sm"
-                    disabled={rankedShelters.length === 0}
+                    disabled={verifiedOpenCount === 0}
                     onClick={fleet.simulateGhostExpiry}
                   >
                     Simulate Ghost Expiry

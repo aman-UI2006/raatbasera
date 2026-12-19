@@ -35,19 +35,47 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [health, setHealth] = useState({ state: "loading", detail: "Checking /health..." });
   const [sandboxFocusPulse, setSandboxFocusPulse] = useState(false);
+  const [authFocusPulse, setAuthFocusPulse] = useState(false);
+  const [previewPanel, setPreviewPanel] = useState(null);
   const sandboxRef = useRef(null);
   const authPanelRef = useRef(null);
+  const pulseTimerRef = useRef(null);
+
+  const triggerPulse = (setter) => {
+    if (pulseTimerRef.current) {
+      window.clearTimeout(pulseTimerRef.current);
+    }
+    setSandboxFocusPulse(false);
+    setAuthFocusPulse(false);
+    setter(true);
+    pulseTimerRef.current = window.setTimeout(() => {
+      setter(false);
+      pulseTimerRef.current = null;
+    }, 1100);
+  };
 
   const handlePreviewRaceFlow = () => {
-    sandboxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    setSandboxFocusPulse(true);
-    setTimeout(() => setSandboxFocusPulse(false), 900);
+    setPreviewPanel((prev) => {
+      const next = prev === "race" ? null : "race";
+      if (next === "race") {
+        sandboxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        triggerPulse(setSandboxFocusPulse);
+      }
+      return next;
+    });
   };
 
   const handleInspectRbac = () => {
-    authPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    const emailInput = document.getElementById("login-email");
-    emailInput?.focus();
+    setPreviewPanel((prev) => {
+      const next = prev === "rbac" ? null : "rbac";
+      if (next === "rbac") {
+        authPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        triggerPulse(setAuthFocusPulse);
+        const emailInput = document.getElementById("login-email");
+        emailInput?.focus({ preventScroll: true });
+      }
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -67,6 +95,9 @@ export default function LoginPage() {
       });
     return () => {
       active = false;
+      if (pulseTimerRef.current) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
     };
   }, []);
 
@@ -266,13 +297,84 @@ export default function LoginPage() {
               Volunteers self-register via email OTP and start on an unlinked real-location prototype map with opt-in simulation fixtures; Warden accounts are admin-provisioned.
             </div>
             <div className="rb-preview-triggers">
-              <Button type="button" size="sm" onClick={handlePreviewRaceFlow}>
+              <Button
+                type="button"
+                size="sm"
+                className={previewPanel === "race" ? "rb-preview-trigger--active" : ""}
+                aria-pressed={previewPanel === "race"}
+                onClick={handlePreviewRaceFlow}
+              >
                 Preview Race Flow
               </Button>
-              <Button type="button" size="sm" onClick={handleInspectRbac}>
+              <Button
+                type="button"
+                size="sm"
+                className={previewPanel === "rbac" ? "rb-preview-trigger--active" : ""}
+                aria-pressed={previewPanel === "rbac"}
+                onClick={handleInspectRbac}
+              >
                 Inspect RBAC
               </Button>
             </div>
+            {previewPanel === "race" && (
+              <div className="rb-preview-drawer" role="region" aria-label="Race flow preview">
+                <div className="rb-preview-drawer-head">
+                  <span className="rb-eyebrow">CONCURRENCY ARCHITECTURE</span>
+                  <button
+                    type="button"
+                    className="rb-preview-close"
+                    onClick={() => setPreviewPanel(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+                <p className="rb-preview-drawer-copy">
+                  Simultaneous <code>POST /shelters/{"{id}"}/holds</code> requests hit DynamoDB{" "}
+                  <code>TransactWriteItems</code>: 1 van locks with <code>200 OK</code> + 4-digit
+                  pickup code &amp; Step Functions timer, while the rival gets{" "}
+                  <code>409 Conflict</code> with next open bed/shelter fallback and{" "}
+                  <code>pickup_code: null</code>. Click <strong>Patrol Van #1</strong> above and
+                  open <strong>/war-room</strong> to fire a live 2-van race.
+                </p>
+                <img
+                  src="/visuals/rb-flow.svg"
+                  alt="RaatBasera atomic bed lock and Step Functions auto-release flow"
+                  className="rb-preview-flow-img"
+                />
+              </div>
+            )}
+            {previewPanel === "rbac" && (
+              <div className="rb-preview-drawer" role="region" aria-label="RBAC guardrails preview">
+                <div className="rb-preview-drawer-head">
+                  <span className="rb-eyebrow">COGNITO JWT &amp; RBAC GUARDRAILS</span>
+                  <button
+                    type="button"
+                    className="rb-preview-close"
+                    onClick={() => setPreviewPanel(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+                <ul className="rb-preview-list">
+                  <li>
+                    <strong>HTTP API JWT Authorizer:</strong> <code>GET /health</code> is public;
+                    all dispatch routes reject missing or spoofed tokens with{" "}
+                    <code>401 Unauthorized</code>.
+                  </li>
+                  <li>
+                    <strong>Volunteers Group:</strong> OTP self-signup assigns{" "}
+                    <code>Volunteers</code> via <code>PostConfirmationFunction</code>; calling{" "}
+                    <code>/heartbeat</code>, <code>GET /holds</code>, or <code>/checkin</code>{" "}
+                    returns <code>403 Forbidden</code>.
+                  </li>
+                  <li>
+                    <strong>Wardens Group:</strong> Admin-provisioned only (or click{" "}
+                    <strong>Sign In as Shelter Warden</strong> above to verify check-in and 2-hour
+                    heartbeats).
+                  </li>
+                </ul>
+              </div>
+            )}
           </div>
           <img
             src="/visuals/rb-lantern.png"
@@ -284,7 +386,7 @@ export default function LoginPage() {
 
         <div ref={authPanelRef} className="rb-enter rb-enter--2">
           <Card
-            className="rb-auth-dock"
+            className={`rb-auth-dock ${authFocusPulse ? "rb-auth-dock--pulse" : ""}`.trim()}
             title={
               mode === "signin"
                 ? "Amazon Cognito Sign In"

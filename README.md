@@ -82,6 +82,15 @@ python scripts/stress_test.py --requests 50 --concurrency 8
 
 > **Baseline Verified After Test:** `python scripts/seed_shelters.py` restored all 6 shelters / 72 beds, and `GET /shelters` returned HTTP `200` with `SH-01 (7/12 VERIFIED)`, `SH-02 (8/12 VERIFIED)`, `SH-03 (9/12 VERIFIED)`, `SH-04 (6/12 UNVERIFIED)`, `SH-05 (5/12 UNVERIFIED)`, and `SH-06 (0/12 FULL)`.
 
+## CloudWatch Proof (`ap-southeast-2`)
+
+| Lambda (`HoldBedsFunction`) | API Gateway (`RaatBaseraHttpApi` / `918rttw6jg`) |
+| :---: | :---: |
+| ![HoldBedsFunction CloudWatch p99 metrics](docs/cloudwatch-lambda.png) | ![API Gateway 918rttw6jg 4xx/Count/5xx metrics](docs/cloudwatch-apigw.png) |
+
+- **Region & statistic:** `ap-southeast-2`, `p99` on Lambda duration (do not label as `Average` or `<80ms`).
+- **Post-fix `15:23 UTC` stress-test outcome:** `200 = 1`, `409 = 49`, `5xx = 0`, `ACTIVE HOLD# = 1`.
+
 ---
 
 ## Key Operational Scripts (`scripts/`)

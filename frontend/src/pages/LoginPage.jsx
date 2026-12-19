@@ -209,15 +209,7 @@ export default function LoginPage() {
         <section className="rb-grid-backdrop rb-sticker-host rb-enter rb-enter--1" aria-label="RaatBasera Dispatch Hero">
           <div className="rb-snow-field" aria-hidden="true" />
           <div className="rb-row" style={{ position: "relative", zIndex: 2, justifyContent: "space-between" }}>
-            <div className="rb-row" style={{ gap: "14px" }}>
-              <WinterRescueEmblem size={64} />
-              <div className="rb-bilingual-lockup" aria-label="RaatBasera bilingual mark">
-                <div className="rb-bilingual-text">
-                  <span className="rb-bilingual-hi">रात बसेरा</span>
-                  <span className="rb-bilingual-en">RAATBASERA</span>
-                </div>
-              </div>
-            </div>
+            <WinterRescueEmblem size={64} />
             <span className="rb-region-pill">
               <span className="rb-region-dot" aria-hidden="true" />
               <span>ap-southeast-2</span>
@@ -226,13 +218,25 @@ export default function LoginPage() {
 
           <div className="rb-hero-split">
             <div>
-              <h1 className="rb-hero-title rb-hero-stacked" style={{ marginBottom: "12px" }}>
-                <span>Every Bed</span>
-                <span>
-                  <span className="rb-highlight-box">VERIFIED.</span>
-                </span>
-                <span>Every Night.</span>
-              </h1>
+              <div className="rb-hero-title-row">
+                <h1 className="rb-hero-title rb-hero-stacked">
+                  <span>Every Bed</span>
+                  <span>
+                    <span className="rb-highlight-box">VERIFIED.</span>
+                  </span>
+                  <span>Every Night.</span>
+                </h1>
+
+                <div
+                  className="rb-bilingual-lockup rb-bilingual-lockup--headline"
+                  aria-label="RaatBasera bilingual mark"
+                >
+                  <div className="rb-bilingual-text">
+                    <span className="rb-bilingual-hi">रात बसेरा</span>
+                    <span className="rb-bilingual-en">RAATBASERA</span>
+                  </div>
+                </div>
+              </div>
 
               <div className="rb-quote-switcher">
                 <div className="rb-quote-tabs" role="tablist" aria-label="Dispatch architecture pillars">

@@ -54,7 +54,7 @@
 
 .rb-hero-title {
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 5vw, 4.1rem);
+  font-size: clamp(2.15rem, 4.3vw, 3.45rem);
   font-weight: 700;
   line-height: 0.96;
   letter-spacing: -0.035em;
@@ -963,14 +963,14 @@ a:hover {
   justify-content: center;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 18px 20px;
-  gap: 14px;
+  padding: 12px 20px;
+  gap: 10px;
 }
 
 .rb-login-editorial {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .rb-quote-switcher {
@@ -1023,7 +1023,7 @@ a:hover {
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  padding: 9px 12px;
+  padding: 7px 11px;
 }
 
 .rb-quote-fade {
@@ -1077,13 +1077,13 @@ a:hover {
   position: relative;
   z-index: 2;
   border-top: 1.5px dashed var(--border-strong);
-  padding-top: 11px;
-  padding-right: 128px;
-  min-height: 86px;
+  padding-top: 9px;
+  padding-right: 116px;
+  min-height: 68px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .rb-preview-triggers {
@@ -1157,7 +1157,7 @@ a:hover {
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .rb-bilingual-lockup {
@@ -1173,17 +1173,17 @@ a:hover {
 }
 
 .rb-bilingual-lockup--headline {
-  margin-top: 10px;
-  padding: 12px 18px;
+  margin-top: 4px;
+  padding: 10px 16px;
   box-shadow: 4px 4px 0 var(--offset-shadow);
 }
 
 .rb-bilingual-lockup--headline .rb-bilingual-hi {
-  font-size: 24px;
+  font-size: 22px;
 }
 
 .rb-bilingual-lockup--headline .rb-bilingual-en {
-  font-size: 12.5px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   padding-top: 4px;
   margin-top: 4px;
@@ -1224,6 +1224,11 @@ a:hover {
 .rb-auth-dock {
   border: 2px solid var(--offset-shadow);
   box-shadow: 4px 4px 0 var(--offset-shadow);
+  padding: 13px 16px;
+}
+
+.rb-auth-dock .rb-card-header {
+  margin-bottom: 8px;
 }
 
 .rb-auth-grid {
@@ -1248,12 +1253,12 @@ a:hover {
   background-size: 24px 24px;
   border: 2px solid var(--offset-shadow);
   border-radius: var(--radius-md);
-  padding: 22px;
+  padding: 16px 20px;
   box-shadow: 5px 5px 0 var(--offset-shadow);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
+  gap: 11px;
 }
 
 .rb-hero-stacked {
@@ -1295,16 +1300,16 @@ a:hover {
   position: relative;
   z-index: 2;
   align-self: stretch;
-  margin-top: 14px;
+  margin-top: 4px;
   background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
   border: 2px solid var(--offset-shadow);
   border-radius: var(--radius-md);
-  padding: 20px 18px;
+  padding: 15px 16px;
   box-shadow: 4px 4px 0 var(--offset-shadow);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
 }
 
@@ -1364,7 +1369,7 @@ a:hover {
 .rb-sandbox-cta-stack {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
 }
 
 .rb-sandbox-cta {
@@ -1373,7 +1378,7 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 10px 13px;
   border-radius: var(--radius-sm);
   border: 2px solid var(--offset-shadow);
   box-shadow: 3px 3px 0 var(--offset-shadow);
@@ -1642,6 +1647,12 @@ a:hover {
 .rb-pixel-sticker--br {
   right: 12px;
   bottom: 10px;
+}
+
+.rb-grid-backdrop .rb-pixel-sticker--br {
+  width: 92px;
+  height: 92px;
+  bottom: 8px;
 }
 
 .rb-pixel-sticker--tr {

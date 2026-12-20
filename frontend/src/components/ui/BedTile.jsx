@@ -27,8 +27,8 @@ function TopDownCotFallbackSvg() {
     <svg
       className="rb-bed-topdown-svg"
       viewBox="0 0 120 72"
-      width="64"
-      height="38"
+      width="96"
+      height="58"
       fill="none"
       aria-hidden="true"
     >
@@ -148,22 +148,20 @@ export default function BedTile({
           <span>{pillLabel}</span>
         </span>
       </div>
-      <div className="rb-bed-main">
-        {imgFailed ? (
-          <TopDownCotFallbackSvg />
-        ) : (
-          <img
-            src="/visuals/rb-bed-top-blue.png"
-            alt=""
-            width="64"
-            height="38"
-            loading="lazy"
-            decoding="async"
-            className="rb-bed-topdown-img"
-            onError={() => setImgFailed(true)}
-          />
-        )}
-      </div>
+      {imgFailed ? (
+        <TopDownCotFallbackSvg />
+      ) : (
+        <img
+          src="/visuals/rb-bed-top-blue.png"
+          alt=""
+          width="196"
+          height="58"
+          loading="lazy"
+          decoding="async"
+          className="rb-bed-topdown-img"
+          onError={() => setImgFailed(true)}
+        />
+      )}
     </>
   );
 

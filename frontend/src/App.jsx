@@ -20,11 +20,68 @@ import {
   useRouteMemory,
 } from "./hooks/useRouteMemory.js";
 
-const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
-const MapPage = lazy(() => import("./pages/MapPage.jsx"));
-const ShelterDetailPage = lazy(() => import("./pages/ShelterDetailPage.jsx"));
-const WarRoomPage = lazy(() => import("./pages/WarRoomPage.jsx"));
-const WardenPage = lazy(() => import("./pages/WardenPage.jsx"));
+const CHUNK_RELOAD_KEY = "rb_chunk_reload_once";
+
+function isChunkFetchError(error) {
+  const msg = String(error?.message || error || "").toLowerCase();
+  const name = String(error?.name || "").toLowerCase();
+  return (
+    name === "chunkloaderror" ||
+    msg.includes("failed to fetch dynamically imported module") ||
+    msg.includes("importing a module script failed") ||
+    msg.includes("loading chunk") ||
+    msg.includes("loading css chunk")
+  );
+}
+
+function getCurrentBundleToken() {
+  try {
+    const entryScript = document.querySelector('script[type="module"][src*="/assets/"]');
+    return entryScript?.getAttribute("src") || "active-build";
+  } catch {
+    return "active-build";
+  }
+}
+
+function lazyWithRecovery(importer) {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (firstErr) {
+      if (!isChunkFetchError(firstErr)) {
+        throw firstErr;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+      try {
+        return await importer();
+      } catch (secondErr) {
+        if (isChunkFetchError(secondErr)) {
+          const buildToken = getCurrentBundleToken();
+          let alreadyReloaded = false;
+          try {
+            alreadyReloaded = sessionStorage.getItem(CHUNK_RELOAD_KEY) === buildToken;
+            if (!alreadyReloaded) {
+              sessionStorage.setItem(CHUNK_RELOAD_KEY, buildToken);
+            }
+          } catch {
+            alreadyReloaded = true;
+          }
+          if (!alreadyReloaded) {
+            window.location.reload();
+            return new Promise(() => {});
+          }
+        }
+        throw secondErr;
+      }
+    }
+  });
+}
+
+const LoginPage = lazyWithRecovery(() => import("./pages/LoginPage.jsx"));
+const MapPage = lazyWithRecovery(() => import("./pages/MapPage.jsx"));
+const ShelterDetailPage = lazyWithRecovery(() => import("./pages/ShelterDetailPage.jsx"));
+const WarRoomPage = lazyWithRecovery(() => import("./pages/WarRoomPage.jsx"));
+const WardenPage = lazyWithRecovery(() => import("./pages/WardenPage.jsx"));
 
 function RouteSkeleton({ isShell = true }) {
   const skeleton = (

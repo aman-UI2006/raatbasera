@@ -154,8 +154,8 @@ export default function BedTile({
         <img
           src="/visuals/rb-bed-top-blue.png"
           alt=""
-          width="196"
-          height="58"
+          width="134"
+          height="74"
           loading="lazy"
           decoding="async"
           className="rb-bed-topdown-img"

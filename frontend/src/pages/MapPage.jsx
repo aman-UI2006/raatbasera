@@ -84,6 +84,7 @@ export default function MapPage() {
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const [copiedCoords, setCopiedCoords] = useState(false);
   const [selectedShelterId, setSelectedShelterId] = useState(null);
+  const [dispatchCollapsed, setDispatchCollapsed] = useState(false);
   const [unverifiedBannerDismissed, setUnverifiedBannerDismissed] = useState(false);
 
   const mapContainerRef = useRef(null);
@@ -293,19 +294,6 @@ export default function MapPage() {
     [nearestVerified, rankedShelters, selectedShelterId]
   );
 
-  const filteredShelters = useMemo(
-    () => rankedShelters.filter((s) => matchesShelterFilter(s, activeFilter)),
-    [rankedShelters, activeFilter]
-  );
-
-  const filterCounts = useMemo(() => {
-    const counts = {};
-    DISPATCH_FILTERS.forEach((f) => {
-      counts[f.key] = rankedShelters.filter((s) => matchesShelterFilter(s, f.key)).length;
-    });
-    return counts;
-  }, [rankedShelters]);
-
   const fleet = useSimulatedFleet({ enabled: fleetEnabled });
 
   const vanNearest = useMemo(() => {
@@ -316,6 +304,27 @@ export default function MapPage() {
       fleet.selectedVan.position[1]
     );
   }, [fleet.selectedVan, fleetEnabled, rankedShelters]);
+
+  useEffect(() => {
+    setDispatchCollapsed(false);
+  }, [fleet.selectedVanId]);
+
+  const filteredShelters = useMemo(() => {
+    const base = rankedShelters.filter((s) => matchesShelterFilter(s, activeFilter));
+    const matchedId = !isLiveUnlinked && fleet.selectedVan ? vanNearest?.shelter?.shelter_id : null;
+    if (!matchedId) return base;
+    const matchIdx = base.findIndex((s) => s.shelter_id === matchedId);
+    if (matchIdx <= 0) return base;
+    return [base[matchIdx], ...base.slice(0, matchIdx), ...base.slice(matchIdx + 1)];
+  }, [rankedShelters, activeFilter, isLiveUnlinked, fleet.selectedVan, vanNearest?.shelter?.shelter_id]);
+
+  const filterCounts = useMemo(() => {
+    const counts = {};
+    DISPATCH_FILTERS.forEach((f) => {
+      counts[f.key] = rankedShelters.filter((s) => matchesShelterFilter(s, f.key)).length;
+    });
+    return counts;
+  }, [rankedShelters]);
 
   const inspectedShelter = vanNearest?.shelter || activeRouteShelter || null;
   const showUnverifiedGuidance = Boolean(
@@ -1125,50 +1134,77 @@ export default function MapPage() {
 
         <div className="rb-grid-map">
           <div>
-            <div ref={mapContainerRef} className="rb-map-box" />
+            <div className="rb-map-stage">
+              <div ref={mapContainerRef} className="rb-map-box" />
 
-            {!isLiveUnlinked && fleet.selectedVan && vanNearest?.shelter && (
-              <div className="rb-map-sheet" role="region" aria-label="Selected simulated van route">
-                <div className="rb-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-                  <div className="rb-row" style={{ flexWrap: "wrap" }}>
-                    <StatusTag status="SIMULATION" text="SIMULATION (Client-Side Motion)" />
-                    <strong>{fleet.selectedVan.label}</strong>
-                    <span className="rb-muted">→</span>
-                    <strong className="rb-mono">{vanNearest.shelter.shelter_id}</strong>
-                    <strong>{vanNearest.shelter.name}</strong>
-                  </div>
-                  <div className="rb-row">
-                    <StatusTag status={vanNearest.shelter.display_status} />
-                    <Button size="sm" onClick={fleet.clearSelectedVan}>
-                      Clear
-                    </Button>
-                  </div>
-                </div>
+              {!isLiveUnlinked && fleet.selectedVan && vanNearest?.shelter && (
                 <div
-                  className="rb-row rb-tabular"
-                  style={{ justifyContent: "space-between", flexWrap: "wrap", fontSize: "12px" }}
+                  className={`rb-map-sheet ${dispatchCollapsed ? "rb-map-sheet--collapsed" : ""}`.trim()}
+                  role="region"
+                  aria-label="Selected simulated van route"
                 >
-                  <span>
-                    Distance: <strong className="rb-mono">{vanNearest.distanceKm} km</strong> (
-                    {vanNearest.bearing.cardinal} {vanNearest.bearing.degrees}°) · Patrol ETA:{" "}
-                    <strong title={vanNearest.etaBand.label}>
-                      ~{vanNearest.etaBand.minMinutes}–{vanNearest.etaBand.maxMinutes} min
-                    </strong>{" "}
-                    · Open:{" "}
-                    <strong>
-                      {vanNearest.shelter.available_beds}/{vanNearest.shelter.total_beds}
-                    </strong>
-                  </span>
-                  <Link
-                    className="rb-btn rb-btn-sm rb-btn-primary"
-                    to={`/shelters/${vanNearest.shelter.shelter_id}`}
-                    state={{ from: "/map" }}
-                  >
-                    Open Bed Grid
-                  </Link>
+                  <div className="rb-map-sheet-head">
+                    <div className="rb-row" style={{ gap: "6px", flexWrap: "wrap" }}>
+                      <StatusTag status="SIMULATION" text="SIMULATION" />
+                      <strong className="rb-tabular">{fleet.selectedVan.label}</strong>
+                      <span className="rb-muted">→</span>
+                      <strong className="rb-mono">{vanNearest.shelter.shelter_id}</strong>
+                    </div>
+                    <div className="rb-row" style={{ gap: "6px" }}>
+                      <Button
+                        size="sm"
+                        aria-expanded={!dispatchCollapsed}
+                        aria-label={dispatchCollapsed ? "Expand dispatch card" : "Collapse dispatch card"}
+                        onClick={() => setDispatchCollapsed((prev) => !prev)}
+                      >
+                        {dispatchCollapsed ? "Expand" : "Hide"}
+                      </Button>
+                      <Button size="sm" onClick={fleet.clearSelectedVan}>
+                        Clear
+                      </Button>
+                    </div>
+                  </div>
+                  {!dispatchCollapsed && (
+                    <>
+                      <div className="rb-row" style={{ justifyContent: "space-between", gap: "6px" }}>
+                        <strong className="rb-map-sheet-shelter">{vanNearest.shelter.name}</strong>
+                        <StatusTag status={vanNearest.shelter.display_status} />
+                      </div>
+                      <div className="rb-map-sheet-meta rb-tabular">
+                        <span>
+                          Dist: <strong className="rb-mono">{vanNearest.distanceKm} km</strong> (
+                          {vanNearest.bearing.cardinal} {vanNearest.bearing.degrees}°)
+                        </span>
+                        <span>
+                          ETA:{" "}
+                          <strong title={vanNearest.etaBand.label}>
+                            ~{vanNearest.etaBand.minMinutes}–{vanNearest.etaBand.maxMinutes} min
+                          </strong>
+                        </span>
+                        <span>
+                          Open:{" "}
+                          <strong>
+                            {vanNearest.shelter.available_beds}/{vanNearest.shelter.total_beds}
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="rb-row" style={{ justifyContent: "space-between", gap: "8px" }}>
+                        <span className="rb-muted" style={{ fontSize: "10.5px" }}>
+                          SIMULATION (Client-Side Motion)
+                        </span>
+                        <Link
+                          className="rb-btn rb-btn-sm rb-btn-primary"
+                          to={`/shelters/${vanNearest.shelter.shelter_id}`}
+                          state={{ from: "/map" }}
+                        >
+                          Open Bed Grid
+                        </Link>
+                      </div>
+                    </>
+                  )}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             <div
               className="rb-row"
@@ -1291,9 +1327,14 @@ export default function MapPage() {
                   <p className="rb-muted">No shelters match the selected filter.</p>
                 )}
                 {filteredShelters.map((s, idx) => {
+                  const isVanMatch =
+                    !isLiveUnlinked &&
+                    Boolean(fleet.selectedVan) &&
+                    vanNearest?.shelter?.shelter_id === s.shelter_id;
                   const isHighlighted =
+                    isVanMatch ||
                     (vanNearest?.shelter?.shelter_id || activeRouteShelter?.shelter_id) ===
-                    s.shelter_id;
+                      s.shelter_id;
                   const badgeNum =
                     badgeNumByShelterId.get(s.shelter_id) ??
                     getShelterDisplayNumber(s.shelter_id, idx);
@@ -1305,7 +1346,7 @@ export default function MapPage() {
                       role="button"
                       tabIndex={0}
                       aria-label={`Select shelter ${s.shelter_id} ${s.name}`}
-                      className="rb-shelter-item"
+                      className={`rb-shelter-item ${isVanMatch ? "rb-shelter-item--van-match" : ""}`.trim()}
                       onClick={() => {
                         fleet.clearSelectedVan();
                         setSelectedShelterId(s.shelter_id);
@@ -1322,7 +1363,7 @@ export default function MapPage() {
                         borderColor: isHighlighted ? "var(--accent)" : undefined,
                       }}
                     >
-                      <div className="rb-row" style={{ justifyContent: "space-between" }}>
+                      <div className="rb-row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
                         <div>
                           <span
                             className="rb-shelter-num-pill"
@@ -1334,6 +1375,11 @@ export default function MapPage() {
                             {s.shelter_id}
                           </span>
                           <strong className="rb-shelter-title">{s.name}</strong>
+                          {isVanMatch && (
+                            <span className="rb-nearest-van-tag rb-mono rb-tabular">
+                              Nearest to {fleet.selectedVan.label}
+                            </span>
+                          )}
                         </div>
                         <StatusTag status={s.display_status} />
                       </div>

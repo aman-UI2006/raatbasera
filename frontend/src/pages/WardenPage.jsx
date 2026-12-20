@@ -9,11 +9,12 @@ import {
   subscribeSyncEvents,
 } from "../api/client.js";
 import Banner from "../components/ui/Banner.jsx";
+import BedTile from "../components/ui/BedTile.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusTag from "../components/ui/StatusTag.jsx";
 import PageGuideBar from "../components/PageGuideBar.jsx";
-import { BED_STATUS_MAP, ZONES, formatHeartbeatAge } from "../config/statusMap.js";
+import { ZONES, formatHeartbeatAge } from "../config/statusMap.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { usePolling } from "../hooks/usePolling.js";
 import { formatCountdown, useServerCountdown } from "../hooks/useServerCountdown.js";
@@ -567,41 +568,30 @@ export default function WardenPage() {
             Loading bed statuses...
           </p>
         ) : (
-          ZONES.map((zone) => {
-            const zoneBeds = beds.filter((b) => b.zone === zone.key);
-            return (
-              <div key={zone.key} className="rb-zone-block">
-                <div className="rb-zone-title">{zone.label}</div>
-                <div className="rb-bed-grid">
-                  {zoneBeds.map((bed) => {
-                    const meta = BED_STATUS_MAP[bed.status] || BED_STATUS_MAP.OCCUPIED;
-                    return (
-                      <div
-                        key={bed.label}
-                        className="rb-bed-tile"
-                        style={{
-                          cursor: "default",
-                          color: "var(--text-primary)",
-                          backgroundColor: meta.cssBg,
-                          borderColor: meta.cssColor,
-                        }}
-                      >
-                        <div className="rb-bed-top">
-                          <span>{bed.label}</span>
-                          <span style={{ color: meta.cssColor }} aria-hidden="true">
-                            {meta.symbol}
-                          </span>
-                        </div>
-                        <div className="rb-bed-sub">
-                          {bed.status === "HELD" && bed.hold_id ? `Held (${bed.hold_id})` : meta.label}
-                        </div>
-                      </div>
-                    );
-                  })}
+          <div className="rb-seatmap-bay">
+            {ZONES.map((zone) => {
+              const zoneBeds = beds.filter((b) => b.zone === zone.key);
+              const openInZone = zoneBeds.filter((b) => b.status === "AVAILABLE").length;
+              return (
+                <div
+                  key={zone.key}
+                  className={`rb-zone-block rb-zone-block--${zone.key.toLowerCase()}`}
+                >
+                  <div className="rb-zone-header">
+                    <div className="rb-zone-title">{zone.label}</div>
+                    <span className="rb-zone-count rb-mono rb-tabular">
+                      {openInZone}/{zoneBeds.length} open
+                    </span>
+                  </div>
+                  <div className="rb-bed-grid">
+                    {zoneBeds.map((bed) => (
+                      <BedTile key={bed.label} bed={bed} readOnly />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </Card>
     </>

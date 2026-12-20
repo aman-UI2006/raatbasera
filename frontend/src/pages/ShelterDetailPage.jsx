@@ -500,7 +500,13 @@ export default function ShelterDetailPage() {
               const zoneBeds = beds.filter((b) => b.zone === zone.key);
               const openInZone = zoneBeds.filter((b) => b.status === "AVAILABLE").length;
               return (
-                <div key={zone.key} className={`rb-zone-block rb-enter rb-enter--${Math.min(idx + 1, 4)}`}>
+                <div
+                  key={zone.key}
+                  className={`rb-zone-block rb-zone-block--${zone.key.toLowerCase()} rb-enter rb-enter--${Math.min(
+                    idx + 1,
+                    4
+                  )}`}
+                >
                   <div className="rb-zone-header">
                     <div className="rb-zone-title">{zone.label}</div>
                     <span className="rb-zone-count rb-mono rb-tabular">

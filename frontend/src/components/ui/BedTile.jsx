@@ -1,20 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BED_STATUS_MAP } from "../../config/statusMap.js";
 
-function MiniCotIcon() {
+function CheckMarkIcon() {
   return (
     <svg
-      className="rb-bed-cot-icon"
-      width="20"
-      height="14"
-      viewBox="0 0 20 14"
+      className="rb-bed-check-icon"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
       fill="none"
       aria-hidden="true"
     >
       <path
-        d="M2 3V12M18 6V12M2 9.5H18M4.5 7.5H8.5A1 1 0 0 1 9.5 8.5V9.5H3.5V8.5A1 1 0 0 1 4.5 7.5ZM10.5 7.5H16A1.5 1.5 0 0 1 17.5 9V9.5H10.5V7.5Z"
+        d="M2.5 6.2L4.9 8.6L9.5 3.4"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -27,8 +27,8 @@ function TopDownCotFallbackSvg() {
     <svg
       className="rb-bed-topdown-svg"
       viewBox="0 0 120 72"
-      width="120"
-      height="72"
+      width="64"
+      height="38"
       fill="none"
       aria-hidden="true"
     >
@@ -41,9 +41,8 @@ function TopDownCotFallbackSvg() {
 }
 
 /**
- * Editorial, tactile bed tile with zone-tinted accent rail, top-down bed visual
- * (with graceful SVG fallback), status pill, GPU-composited hover/selected states,
- * and one-shot transition flash on live polling updates.
+ * Compact single-surface bed tile with 2-row layout (ID + compact status indicator,
+ * centered top-down bed graphic), accessible aria-label/title, and GPU-composited states.
  * @param {{
  *   bed: object,
  *   selected?: boolean,
@@ -135,38 +134,35 @@ export default function BedTile({
 
   const innerContent = (
     <>
-      <span className="rb-bed-zone-rail" aria-hidden="true" />
       <div className="rb-bed-top">
         <span className="rb-bed-id rb-tabular">{bed.label}</span>
-        <MiniCotIcon />
+        <span className={`rb-bed-status rb-bed-status--${stateKey}`}>
+          {selected ? (
+            <CheckMarkIcon />
+          ) : (
+            <span
+              className={`rb-bed-pill-dot ${showPulseDot ? "rb-bed-pill-dot--pulse" : ""}`.trim()}
+              aria-hidden="true"
+            />
+          )}
+          <span>{pillLabel}</span>
+        </span>
       </div>
-      <div className="rb-bed-visual">
+      <div className="rb-bed-main">
         {imgFailed ? (
           <TopDownCotFallbackSvg />
         ) : (
           <img
             src="/visuals/rb-bed-top-blue.png"
             alt=""
-            width="120"
-            height="72"
+            width="64"
+            height="38"
             loading="lazy"
             decoding="async"
             className="rb-bed-topdown-img"
             onError={() => setImgFailed(true)}
           />
         )}
-      </div>
-      <div className="rb-bed-tray">
-        <div className="rb-bed-meta-row">
-          <span className={`rb-bed-status-pill rb-bed-status-pill--${stateKey}`}>
-            <span
-              className={`rb-bed-pill-dot ${showPulseDot ? "rb-bed-pill-dot--pulse" : ""}`.trim()}
-              aria-hidden="true"
-            />
-            <span>{pillLabel}</span>
-          </span>
-        </div>
-        <div className="rb-bed-sub rb-tabular">{subtext}</div>
       </div>
     </>
   );
@@ -175,7 +171,7 @@ export default function BedTile({
 
   if (readOnly) {
     return (
-      <div className={tileClasses} aria-label={ariaLabel}>
+      <div className={tileClasses} aria-label={ariaLabel} title={ariaLabel}>
         {innerContent}
       </div>
     );
@@ -187,6 +183,7 @@ export default function BedTile({
       disabled={!clickable}
       aria-pressed={selected ? true : clickable ? false : undefined}
       aria-label={ariaLabel}
+      title={ariaLabel}
       onClick={() => clickable && onToggle?.(bed.label)}
       className={tileClasses}
     >

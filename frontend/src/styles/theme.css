@@ -768,30 +768,38 @@ a:hover {
 }
 
 /* Seat-Map Bed Grid & Sticky Dock */
+.rb-shelter-card .rb-card-header {
+  padding: 10px 14px;
+}
+
+.rb-shelter-card .rb-card-body {
+  padding: 10px 14px 12px;
+}
+
 .rb-seatmap-bay {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-page);
-  padding: 10px;
-  margin-bottom: 10px;
+  padding: 8px;
+  margin-bottom: 8px;
 }
 
 .rb-legend {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  padding: 7px 12px;
-  margin-bottom: 10px;
+  padding: 5px 10px;
+  margin-bottom: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .rb-zone-block {
-  margin-bottom: 8px;
-  padding: 9px 11px;
+  margin-bottom: 6px;
+  padding: 7px 10px;
   border: 1px solid var(--border);
   border-left: 4px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -819,7 +827,7 @@ a:hover {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 7px;
+  margin-bottom: 5px;
 }
 
 .rb-zone-title {
@@ -850,36 +858,62 @@ a:hover {
 
 .rb-bed-tile {
   position: relative;
-  border: 1px solid #d5dde7;
-  border-radius: 10px;
-  padding: 8px 10px;
+  overflow: hidden;
+  border: 1.5px solid var(--offset-shadow);
+  border-radius: 9px;
+  padding: 6px 8px 6px 11px;
   text-align: left;
   background: #ffffff;
   color: var(--ink-primary);
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  gap: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 3px 8px -3px rgba(15, 23, 42, 0.14),
+    2px 2px 0 var(--offset-shadow);
   will-change: transform, opacity;
   transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease, background-color 140ms ease, opacity 140ms ease;
 }
 
+.rb-bed-zone-rail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--border-strong);
+}
+
+.rb-bed-tile--zone-senior .rb-bed-zone-rail {
+  background: #6d28d9;
+}
+
+.rb-bed-tile--zone-family .rb-bed-zone-rail {
+  background: #0f766e;
+}
+
+.rb-bed-tile--zone-general .rb-bed-zone-rail {
+  background: #1d4ed8;
+}
+
 .rb-bed-tile--available {
-  background: #ffffff;
-  border-color: #d5dde7;
+  background: #f8fefb;
+  border-color: var(--offset-shadow);
 }
 
 .rb-bed-tile--held {
-  background: #fffdf5;
-  border-color: #f59e0b;
-  box-shadow: 0 1px 3px rgba(180, 83, 9, 0.1);
+  background: #fffbeb;
+  border-color: #d97706;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 6px -2px rgba(180, 83, 9, 0.16),
+    2px 2px 0 rgba(180, 83, 9, 0.42);
 }
 
 .rb-bed-tile--occupied {
-  background: #f4f6f9;
-  border-color: #dce3ec;
-  box-shadow: none;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.06);
 }
 
 .rb-bed-tile--occupied .rb-bed-id {
@@ -888,22 +922,30 @@ a:hover {
 
 .rb-bed-tile--selected,
 .rb-bed-tile.selected {
-  background: #eff6ff;
-  border: 2px solid var(--accent);
-  padding: 7px 9px;
-  box-shadow: 0 2px 8px -2px rgba(29, 78, 216, 0.22);
+  background: #eef2ff;
+  border: 2px solid #4338ca;
+  outline: 2px solid rgba(67, 56, 202, 0.25);
+  outline-offset: 1px;
+  padding: 5px 7px 5px 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 12px -4px rgba(67, 56, 202, 0.24),
+    2px 2px 0 #4338ca;
 }
 
 .rb-bed-tile:hover:not(:disabled):not(.rb-bed-tile--readonly),
 .rb-bed-tile:focus-visible:not(:disabled) {
   transform: translate3d(0, -2px, 0);
-  border-color: #94a3b8;
-  box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 7px 14px -4px rgba(15, 23, 42, 0.2),
+    3px 3px 0 var(--offset-shadow);
 }
 
 .rb-bed-tile--selected:hover:not(:disabled):not(.rb-bed-tile--readonly),
 .rb-bed-tile.selected:hover:not(:disabled):not(.rb-bed-tile--readonly) {
-  border-color: var(--accent);
+  border-color: #4338ca;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 16px -4px rgba(67, 56, 202, 0.28),
+    3px 3px 0 #4338ca;
 }
 
 .rb-bed-tile:active:not(:disabled):not(.rb-bed-tile--readonly) {
@@ -981,17 +1023,17 @@ a:hover {
 
 .rb-bed-check-icon {
   flex-shrink: 0;
-  color: var(--accent);
+  color: #4338ca;
 }
 
 .rb-bed-topdown-img,
 .rb-bed-topdown-svg {
   display: block;
-  width: 100%;
-  max-width: 100%;
-  height: 74px;
+  width: 92%;
+  max-width: 220px;
+  height: 48px;
   object-fit: contain;
-  margin: 0 auto;
+  margin: 2px auto 0;
   pointer-events: none;
   user-select: none;
   will-change: opacity, transform;
@@ -1062,17 +1104,18 @@ a:hover {
 
 .rb-sticky-dock {
   position: sticky;
-  bottom: 12px;
+  bottom: 8px;
   z-index: 40;
-  margin-top: 12px;
-  padding: 12px 14px;
+  margin-top: 8px;
+  padding: 9px 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
+  box-shadow: 2px 2px 0 var(--offset-shadow);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 

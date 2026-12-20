@@ -277,7 +277,7 @@ export default function ShelterDetailPage() {
       />
 
       <Card
-        className="rb-enter rb-enter--1"
+        className="rb-enter rb-enter--1 rb-shelter-card"
         title={shelter ? `${shelter.shelter_id} — ${shelter.name}` : `Shelter ${id}`}
         subtitle={
           shelter

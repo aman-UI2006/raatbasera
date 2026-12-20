@@ -27,8 +27,8 @@ function TopDownCotFallbackSvg() {
     <svg
       className="rb-bed-topdown-svg"
       viewBox="0 0 120 72"
-      width="96"
-      height="58"
+      width="180"
+      height="48"
       fill="none"
       aria-hidden="true"
     >
@@ -134,6 +134,7 @@ export default function BedTile({
 
   const innerContent = (
     <>
+      <span className="rb-bed-zone-rail" aria-hidden="true" />
       <div className="rb-bed-top">
         <span className="rb-bed-id rb-tabular">{bed.label}</span>
         <span className={`rb-bed-status rb-bed-status--${stateKey}`}>
@@ -154,8 +155,8 @@ export default function BedTile({
         <img
           src="/visuals/rb-bed-top-blue.png"
           alt=""
-          width="134"
-          height="74"
+          width="180"
+          height="48"
           loading="lazy"
           decoding="async"
           className="rb-bed-topdown-img"

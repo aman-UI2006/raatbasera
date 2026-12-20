@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-const STEP_PAUSE_MS = 200;
-const SENTENCE_PAUSE_MS = 120;
+const STEP_PAUSE_MS = 260;
+const SENTENCE_PAUSE_MS = 160;
 const DIALECT_STORAGE_KEY = "raatbasera_guide_dialect_v2";
 const ENABLE_HINGLISH_MP3 = import.meta.env.VITE_ENABLE_HINGLISH_AUDIO === "true";
 
@@ -14,36 +14,40 @@ const AVOIDED_VOICE_TERMS = [
   "rhvoice",
   "kalpana",
   "hemant",
+  "hazel",
+  "george",
+  "susan",
   "david",
   "zira",
   "mark",
 ];
 
 const EN_IN_VOICE_RULES = [
-  { term: "microsoft neerja online (natural)", score: 280 },
-  { term: "microsoft prabhat online (natural)", score: 265 },
-  { term: "google english india", score: 255 },
+  { term: "microsoft neerja online (natural)", score: 290 },
+  { term: "microsoft prabhat online (natural)", score: 270 },
+  { term: "google english india", score: 260 },
   { term: "neerja", score: 220 },
   { term: "prabhat", score: 210 },
   { term: "rishi", score: 210 },
   { term: "veena", score: 210 },
   { term: "lekha", score: 195 },
-  { term: "google uk english female", score: 185 },
-  { term: "google uk english male", score: 170 },
-  { term: "google us english", score: 165 },
-  { term: "microsoft sonia online (natural)", score: 175 },
-  { term: "microsoft aria online (natural)", score: 170 },
-  { term: "microsoft jenny online (natural)", score: 165 },
-  { term: "online (natural)", score: 120 },
-  { term: "natural", score: 100 },
+  { term: "google uk english female", score: 190 },
+  { term: "microsoft sonia online (natural)", score: 185 },
+  { term: "microsoft libby online (natural)", score: 180 },
+  { term: "microsoft aria online (natural)", score: 175 },
+  { term: "microsoft jenny online (natural)", score: 170 },
+  { term: "google uk english male", score: 165 },
+  { term: "google us english", score: 160 },
+  { term: "online (natural)", score: 125 },
+  { term: "natural", score: 105 },
   { term: "neural", score: 95 },
   { term: "google", score: 90 },
-  { term: "samantha", score: 82 },
+  { term: "samantha", score: 85 },
   { term: "karen", score: 74 },
   { term: "ava", score: 72 },
-  { term: "heera", score: 40 },
-  { term: "ravi", score: 40 },
-  { term: "microsoft", score: 25 },
+  { term: "heera", score: 35 },
+  { term: "ravi", score: 35 },
+  { term: "microsoft", score: 20 },
 ];
 
 const HINGLISH_VOICE_RULES = [
@@ -240,8 +244,8 @@ export function normalizeForSpeech(text, dialect = "hi-IN-hinglish") {
     .replace(/\b409\b/g, isHinglish ? "char sau nau conflict" : "four oh nine")
     .replace(/\b403\b/g, "four oh three forbidden")
     .replace(/\bchar-sau-nau\b/gi, "char sau nau")
-    .replace(/\bDelhi\s+N\s+C\s+R\b/g, "Delhi N-C-R")
-    .replace(/\bDelhi-NCR\b/g, "Delhi N-C-R")
+    .replace(/\bDelhi\s+N\s+C\s+R\b/g, "Delhi NCR")
+    .replace(/\bDelhi-NCR\b/g, "Delhi NCR")
     .replace(/\s*->\s*/g, isHinglish ? ", phir " : ", then ");
 
   normalized = normalized
@@ -256,9 +260,12 @@ export function normalizeForSpeech(text, dialect = "hi-IN-hinglish") {
   return normalized;
 }
 
-function splitIntoSpokenSentences(text) {
+function splitIntoSpokenSentences(text, preserveShortFlow = true) {
   const cleaned = String(text || "").trim();
   if (!cleaned) return [];
+  if (preserveShortFlow && cleaned.length <= 170) {
+    return [cleaned];
+  }
   const parts = cleaned
     .split(/(?<=[.!?])\s+/)
     .map((part) => part.trim())
@@ -300,6 +307,7 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
   const sessionRef = useRef(0);
   const pauseTimerRef = useRef(null);
   const activeAudioRef = useRef(null);
+  const activeUtteranceRef = useRef(null);
 
   const normalizedSteps = steps.map((item) => {
     if (typeof item === "string") {
@@ -329,6 +337,7 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
       disposeAudio(activeAudioRef.current);
       activeAudioRef.current = null;
     }
+    activeUtteranceRef.current = null;
   }, []);
 
   const stop = useCallback(() => {
@@ -441,14 +450,15 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
           }
 
           const utterance = new window.SpeechSynthesisUtterance(sentences[sentenceIdx]);
+          activeUtteranceRef.current = utterance;
           if (chosenVoice) {
             utterance.voice = chosenVoice;
             utterance.lang = chosenVoice.lang || (isHinglish ? "hi-IN" : "en-IN");
           } else {
             utterance.lang = isHinglish ? "hi-IN" : "en-IN";
           }
-          utterance.rate = isHinglish ? 1.04 : 1.16;
-          utterance.pitch = 1.02;
+          utterance.rate = isHinglish ? 1.04 : 1.07;
+          utterance.pitch = isHinglish ? 1.01 : 1.0;
           utterance.volume = 1.0;
 
           utterance.onstart = () => {
@@ -457,6 +467,9 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
             }
           };
           utterance.onend = () => {
+            if (activeUtteranceRef.current === utterance) {
+              activeUtteranceRef.current = null;
+            }
             if (sessionRef.current !== sessionId) return;
             if (sentenceIdx + 1 < sentences.length) {
               clearTimersAndAudio();
@@ -469,6 +482,9 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
             }
           };
           utterance.onerror = () => {
+            if (activeUtteranceRef.current === utterance) {
+              activeUtteranceRef.current = null;
+            }
             if (sessionRef.current === sessionId) {
               clearTimersAndAudio();
               setIsSpeaking(false);

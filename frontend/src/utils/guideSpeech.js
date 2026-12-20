@@ -461,8 +461,8 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
           } else {
             utterance.lang = isHinglish ? "hi-IN" : "en-IN";
           }
-          utterance.rate = isHinglish ? 1.04 : 0.97;
-          utterance.pitch = isHinglish ? 1.01 : 0.99;
+          utterance.rate = isHinglish ? 1.04 : 1.12;
+          utterance.pitch = isHinglish ? 1.01 : 1.0;
           utterance.volume = 1.0;
 
           utterance.onstart = () => {

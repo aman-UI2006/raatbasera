@@ -43,17 +43,29 @@ function getCurrentBundleToken() {
   }
 }
 
+function clearChunkReloadGuard() {
+  try {
+    sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function lazyWithRecovery(importer) {
   return lazy(async () => {
     try {
-      return await importer();
+      const mod = await importer();
+      clearChunkReloadGuard();
+      return mod;
     } catch (firstErr) {
       if (!isChunkFetchError(firstErr)) {
         throw firstErr;
       }
       await new Promise((resolve) => window.setTimeout(resolve, 180));
       try {
-        return await importer();
+        const mod = await importer();
+        clearChunkReloadGuard();
+        return mod;
       } catch (secondErr) {
         if (isChunkFetchError(secondErr)) {
           const buildToken = getCurrentBundleToken();

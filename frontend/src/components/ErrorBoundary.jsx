@@ -64,7 +64,7 @@ export default class ErrorBoundary extends React.Component {
           actions={
             <div className="rb-row" style={{ gap: "8px" }}>
               <Button variant="primary" size="sm" onClick={this.handleReload}>
-                {chunkError ? "Reload Latest Bundle" : "Reload Application"}
+                {chunkError ? "Reload Latest Build" : "Reload Application"}
               </Button>
               {!chunkError && (
                 <Button size="sm" onClick={this.handleReset}>
@@ -79,7 +79,7 @@ export default class ErrorBoundary extends React.Component {
             title={chunkError ? "Stale Bundle Chunk Detected" : "Recovery Required"}
           >
             {chunkError
-              ? "Click Reload Latest Bundle to fetch the current assets from Amplify."
+              ? "Click Reload Latest Build to fetch the current assets from Amplify."
               : this.state.error?.message || "Unexpected rendering error occurred."}
           </Banner>
         </Card>

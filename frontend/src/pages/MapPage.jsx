@@ -1389,7 +1389,9 @@ export default function MapPage() {
                       role="button"
                       tabIndex={0}
                       aria-label={`Select shelter ${s.shelter_id} ${s.name}`}
-                      className={`rb-shelter-item ${isVanMatch ? "rb-shelter-item--van-match" : ""}`.trim()}
+                      className={`rb-shelter-item ${
+                        isHighlighted ? "rb-shelter-item--active" : ""
+                      } ${isVanMatch ? "rb-shelter-item--van-match" : ""}`.trim()}
                       onClick={() => {
                         fleet.clearSelectedVan();
                         setSelectedShelterId(s.shelter_id);
@@ -1401,10 +1403,7 @@ export default function MapPage() {
                           setSelectedShelterId(s.shelter_id);
                         }
                       }}
-                      style={{
-                        cursor: "pointer",
-                        borderColor: isHighlighted ? "var(--accent)" : undefined,
-                      }}
+                      style={{ cursor: "pointer" }}
                     >
                       <div className="rb-row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
                         <div>
@@ -1414,37 +1413,37 @@ export default function MapPage() {
                           >
                             {badgeNum}
                           </span>
-                          <span className="rb-eyebrow" style={{ marginRight: "6px" }}>
-                            {s.shelter_id}
-                          </span>
+                          <span className="rb-shelter-id-tag">{s.shelter_id}</span>
                           <strong className="rb-shelter-title">{s.name}</strong>
                           {isVanMatch && (
-                            <span className="rb-nearest-van-tag rb-mono rb-tabular">
+                            <span className="rb-nearest-van-tag rb-tabular">
                               Nearest to {fleet.selectedVan.label}
                             </span>
                           )}
                         </div>
-                        <StatusTag status={s.display_status} />
+                        <span className="rb-shelter-status-wrap" data-status={s.display_status}>
+                          <StatusTag status={s.display_status} />
+                        </span>
                       </div>
 
-                      <div className="rb-row rb-tabular" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                        <span className="rb-mono">
-                          Open: <strong>{s.available_beds}</strong>/{s.total_beds} ·{" "}
-                          S:{s.available_by_zone?.Senior ?? 0} F:{s.available_by_zone?.Family ?? 0} G:
+                      <div className="rb-row rb-shelter-meta-row rb-tabular" style={{ justifyContent: "space-between" }}>
+                        <span>
+                          Open: <strong>{s.available_beds}/{s.total_beds}</strong> ·{" "}
+                          S:{s.available_by_zone?.Senior ?? 0} · F:{s.available_by_zone?.Family ?? 0} · G:
                           {s.available_by_zone?.General ?? 0}
                         </span>
-                        <span className="rb-mono">
+                        <span>
                           <strong>{s.displayDistanceKm} km</strong> ({s.bearing.cardinal} {s.bearing.degrees}°)
                         </span>
                       </div>
 
-                      <div className="rb-row rb-tabular" style={{ justifyContent: "space-between", fontSize: "12px" }}>
-                        <span className="rb-muted rb-mono" title={s.etaBand.label}>
+                      <div className="rb-row rb-shelter-meta-row rb-tabular" style={{ justifyContent: "space-between" }}>
+                        <span className="rb-shelter-meta-muted" title={s.etaBand.label}>
                           ETA: <strong>~{s.etaBand.minMinutes}–{s.etaBand.maxMinutes} min</strong> · Heartbeat:{" "}
                           {formatHeartbeatAge(s.last_verified_at)}
                         </span>
                         <Link
-                          className="rb-btn rb-btn-sm rb-btn-primary"
+                          className="rb-btn rb-btn-sm rb-shelter-inspect-btn"
                           to={`/shelters/${s.shelter_id}`}
                           state={{ from: "/map" }}
                           onClick={(e) => e.stopPropagation()}

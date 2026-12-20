@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-const STEP_PAUSE_MS = 260;
-const SENTENCE_PAUSE_MS = 160;
+const STEP_PAUSE_MS = 300;
+const SENTENCE_PAUSE_MS = 190;
 const DIALECT_STORAGE_KEY = "raatbasera_guide_dialect_v2";
 const ENABLE_HINGLISH_MP3 = import.meta.env.VITE_ENABLE_HINGLISH_AUDIO === "true";
 
@@ -23,21 +23,24 @@ const AVOIDED_VOICE_TERMS = [
 ];
 
 const EN_IN_VOICE_RULES = [
-  { term: "microsoft neerja online (natural)", score: 290 },
+  { term: "microsoft neerja online (natural)", score: 285 },
   { term: "microsoft prabhat online (natural)", score: 270 },
-  { term: "google english india", score: 260 },
+  { term: "google english india", score: 265 },
+  { term: "microsoft sonia online (natural)", score: 245 },
+  { term: "google uk english female", score: 240 },
+  { term: "microsoft ryan online (natural)", score: 230 },
+  { term: "microsoft libby online (natural)", score: 225 },
+  { term: "veena", score: 225 },
+  { term: "rishi", score: 220 },
   { term: "neerja", score: 220 },
+  { term: "google uk english male", score: 215 },
   { term: "prabhat", score: 210 },
-  { term: "rishi", score: 210 },
-  { term: "veena", score: 210 },
   { term: "lekha", score: 195 },
-  { term: "google uk english female", score: 190 },
-  { term: "microsoft sonia online (natural)", score: 185 },
-  { term: "microsoft libby online (natural)", score: 180 },
-  { term: "microsoft aria online (natural)", score: 175 },
-  { term: "microsoft jenny online (natural)", score: 170 },
-  { term: "google uk english male", score: 165 },
-  { term: "google us english", score: 160 },
+  { term: "serena", score: 185 },
+  { term: "daniel", score: 180 },
+  { term: "microsoft aria online (natural)", score: 165 },
+  { term: "microsoft jenny online (natural)", score: 160 },
+  { term: "google us english", score: 155 },
   { term: "online (natural)", score: 125 },
   { term: "natural", score: 105 },
   { term: "neural", score: 95 },
@@ -160,17 +163,18 @@ export function selectBestHumanVoice(voices, dialect = "hi-IN-hinglish") {
         else score += 40;
       }
     } else {
-      // Strictly prefer natural/neural voices so smooth cloud English beats robotic offline SAPI5 voices
+      // Prefer natural/neural Indian English (en-IN) & refined British English (en-GB) over legacy offline OS voices
       const isIndianEnglish = lang === "en-in" || name.includes("india");
       if (isNaturalOrCloud) {
         if (isIndianEnglish) score += 920;
-        else if (lang === "en-gb") score += 740;
-        else if (lang === "en-us") score += 700;
+        else if (lang === "en-gb") score += 860;
+        else if (lang === "en-au" || lang === "en-ie") score += 720;
+        else if (lang === "en-us") score += 660;
         else score += 520;
       } else {
         if (isIndianEnglish) score += 280;
-        else if (lang === "en-gb") score += 160;
-        else if (lang === "en-us") score += 140;
+        else if (lang === "en-gb") score += 200;
+        else if (lang === "en-us") score += 130;
         else score += 60;
       }
     }
@@ -219,9 +223,9 @@ export function normalizeForSpeech(text, dialect = "hi-IN-hinglish") {
     .replace(/\bRaatBasera\b/gi, "Raat Basera")
     .replace(/\bDynamoDB\b/gi, "Dynamo DB")
     .replace(/\bSH-?0*(\d+)\b/gi, (_, n) => speakableShelterId(`SH-${n}`, dialect))
-    .replace(/>\s*2h\b/gi, isHinglish ? "do ghante se zyada" : "over two hours")
-    .replace(/<\s*2h\b/gi, isHinglish ? "do ghante ke andar" : "under two hours")
-    .replace(/\b2-?hr\b/gi, isHinglish ? "do ghante ka" : "two hour")
+    .replace(/>\s*2h\b/gi, isHinglish ? "do ghante se zyada" : "more than two hours")
+    .replace(/<\s*2h\b/gi, isHinglish ? "do ghante ke andar" : "within two hours")
+    .replace(/\b2-?hr\b/gi, isHinglish ? "do ghante ka" : "two-hour")
     .replace(/\btwelve-bed\b/gi, "twelve bed")
     .replace(/\bfour-digit\b/gi, isHinglish ? "chaar digit" : "four digit")
     .replace(/\brole-based\b/gi, "role based")
@@ -236,8 +240,8 @@ export function normalizeForSpeech(text, dialect = "hi-IN-hinglish") {
     .replace(/\bGET\s*\/holds\b/gi, "active holds lookup")
     .replace(/\bGET\s*\/beds\b/gi, "bed grid lookup")
     .replace(/\bTransactWriteItems\b/gi, isHinglish ? "atomic database lock" : "atomic database transaction")
-    .replace(/\bRBAC\b/g, isHinglish ? "role based access" : "role access")
-    .replace(/\bJWTs?\b/g, isHinglish ? "secure session token" : "session token")
+    .replace(/\bRBAC\b/g, isHinglish ? "role based access" : "role-based access control")
+    .replace(/\bJWTs?\b/g, isHinglish ? "secure session token" : "authenticated session token")
     .replace(/\b200\s*OK\b/gi, isHinglish ? "two hundred OK" : "two hundred success")
     .replace(/\bfour-oh-nine\b/gi, "four oh nine")
     .replace(/\bfour-oh-three\b/gi, "four oh three")
@@ -457,8 +461,8 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
           } else {
             utterance.lang = isHinglish ? "hi-IN" : "en-IN";
           }
-          utterance.rate = isHinglish ? 1.04 : 1.07;
-          utterance.pitch = isHinglish ? 1.01 : 1.0;
+          utterance.rate = isHinglish ? 1.04 : 0.97;
+          utterance.pitch = isHinglish ? 1.01 : 0.99;
           utterance.volume = 1.0;
 
           utterance.onstart = () => {

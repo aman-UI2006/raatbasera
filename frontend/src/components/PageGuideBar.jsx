@@ -16,7 +16,7 @@ import Button from "./ui/Button.jsx";
 export function ListenGuideButton({
   isSpeaking,
   speechSupported,
-  dialect = "en-IN",
+  dialect = "hi-IN-hinglish",
   onDialectChange,
   onToggle,
   ariaLabel = "Listen to audio guide",
@@ -27,19 +27,19 @@ export function ListenGuideButton({
         <span className="rb-dialect-toggle" role="group" aria-label="Guide voice accent">
           <button
             type="button"
-            className={`rb-dialect-btn ${dialect === "en-IN" ? "active" : ""}`.trim()}
-            aria-pressed={dialect === "en-IN"}
-            onClick={() => onDialectChange("en-IN")}
-          >
-            EN-IN
-          </button>
-          <button
-            type="button"
             className={`rb-dialect-btn ${dialect === "hi-IN-hinglish" ? "active" : ""}`.trim()}
             aria-pressed={dialect === "hi-IN-hinglish"}
             onClick={() => onDialectChange("hi-IN-hinglish")}
           >
             Hinglish
+          </button>
+          <button
+            type="button"
+            className={`rb-dialect-btn ${dialect === "en-IN" ? "active" : ""}`.trim()}
+            aria-pressed={dialect === "en-IN"}
+            onClick={() => onDialectChange("en-IN")}
+          >
+            EN-IN
           </button>
         </span>
       )}

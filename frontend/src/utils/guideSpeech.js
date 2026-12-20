@@ -1,56 +1,76 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-const STEP_PAUSE_MS = 280;
-const SENTENCE_PAUSE_MS = 170;
-const DIALECT_STORAGE_KEY = "raatbasera_guide_dialect_v1";
+const STEP_PAUSE_MS = 200;
+const SENTENCE_PAUSE_MS = 120;
+const DIALECT_STORAGE_KEY = "raatbasera_guide_dialect_v2";
+const ENABLE_HINGLISH_MP3 = import.meta.env.VITE_ENABLE_HINGLISH_AUDIO === "true";
 
-const AVOIDED_VOICE_TERMS = ["espeak", "festival", "mbrola", "pico", "rhvoice"];
+const AVOIDED_VOICE_TERMS = [
+  "espeak",
+  "festival",
+  "mbrola",
+  "pico",
+  "rhvoice",
+  "kalpana",
+  "hemant",
+  "david",
+  "zira",
+  "mark",
+];
 
 const EN_IN_VOICE_RULES = [
-  { term: "microsoft neerja online (natural)", score: 260 },
-  { term: "google english india", score: 250 },
+  { term: "microsoft neerja online (natural)", score: 280 },
+  { term: "microsoft prabhat online (natural)", score: 265 },
+  { term: "google english india", score: 255 },
   { term: "neerja", score: 220 },
+  { term: "prabhat", score: 210 },
   { term: "rishi", score: 210 },
   { term: "veena", score: 210 },
-  { term: "prabhat", score: 205 },
-  { term: "lekha", score: 200 },
-  { term: "heera", score: 190 },
-  { term: "ravi", score: 190 },
-  { term: "online (natural)", score: 110 },
-  { term: "natural", score: 95 },
-  { term: "neural", score: 90 },
-  { term: "google", score: 85 },
-  { term: "aria", score: 78 },
-  { term: "jenny", score: 78 },
-  { term: "samantha", score: 74 },
-  { term: "karen", score: 70 },
-  { term: "ava", score: 68 },
-  { term: "microsoft", score: 45 },
+  { term: "lekha", score: 195 },
+  { term: "google uk english female", score: 185 },
+  { term: "google uk english male", score: 170 },
+  { term: "google us english", score: 165 },
+  { term: "microsoft sonia online (natural)", score: 175 },
+  { term: "microsoft aria online (natural)", score: 170 },
+  { term: "microsoft jenny online (natural)", score: 165 },
+  { term: "online (natural)", score: 120 },
+  { term: "natural", score: 100 },
+  { term: "neural", score: 95 },
+  { term: "google", score: 90 },
+  { term: "samantha", score: 82 },
+  { term: "karen", score: 74 },
+  { term: "ava", score: 72 },
+  { term: "heera", score: 40 },
+  { term: "ravi", score: 40 },
+  { term: "microsoft", score: 25 },
 ];
 
 const HINGLISH_VOICE_RULES = [
-  { term: "google हिन्दी", score: 145 },
-  { term: "neerja", score: 140 },
-  { term: "lekha", score: 135 },
-  { term: "swara", score: 135 },
-  { term: "madhur", score: 130 },
-  { term: "rishi", score: 125 },
-  { term: "veena", score: 125 },
-  { term: "prabhat", score: 120 },
+  { term: "google हिन्दी", score: 220 },
+  { term: "microsoft swara online (natural)", score: 215 },
+  { term: "microsoft neerja online (natural)", score: 205 },
+  { term: "microsoft madhur online (natural)", score: 195 },
+  { term: "swara", score: 160 },
+  { term: "neerja", score: 155 },
+  { term: "lekha", score: 145 },
+  { term: "madhur", score: 140 },
+  { term: "rishi", score: 135 },
+  { term: "veena", score: 135 },
+  { term: "prabhat", score: 130 },
+  { term: "google", score: 115 },
   { term: "online (natural)", score: 110 },
   { term: "natural", score: 95 },
   { term: "neural", score: 90 },
-  { term: "google", score: 85 },
-  { term: "microsoft", score: 45 },
+  { term: "microsoft", score: 25 },
 ];
 
 function loadStoredDialect() {
   try {
     const saved = localStorage.getItem(DIALECT_STORAGE_KEY);
-    return saved === "hi-IN-hinglish" ? "hi-IN-hinglish" : "en-IN";
+    return saved === "en-IN" ? "en-IN" : "hi-IN-hinglish";
   } catch {
-    return "en-IN";
+    return "hi-IN-hinglish";
   }
 }
 
@@ -82,7 +102,7 @@ export function cancelGuideSpeech() {
  * @param {"en-IN"|"hi-IN-hinglish"} [dialect]
  * @returns {SpeechSynthesisVoice|null}
  */
-export function selectBestHumanVoice(voices, dialect = "en-IN") {
+export function selectBestHumanVoice(voices, dialect = "hi-IN-hinglish") {
   if (!Array.isArray(voices) || voices.length === 0) return null;
 
   const isHinglish = dialect === "hi-IN-hinglish";
@@ -99,9 +119,24 @@ export function selectBestHumanVoice(voices, dialect = "en-IN") {
     const isHindi = lang.startsWith("hi");
     if (!isEnglish && !(isHinglish && isHindi)) continue;
 
+    const isNaturalOrCloud =
+      voice.localService === false ||
+      name.includes("natural") ||
+      name.includes("online") ||
+      name.includes("neural") ||
+      name.includes("google") ||
+      name.includes("enhanced") ||
+      name.includes("premium") ||
+      name.includes("neerja") ||
+      name.includes("prabhat") ||
+      name.includes("swara") ||
+      name.includes("rishi") ||
+      name.includes("veena") ||
+      name.includes("samantha");
+
     let score = 0;
     if (AVOIDED_VOICE_TERMS.some((bad) => name.includes(bad))) {
-      score -= 180;
+      score -= 200;
     }
     for (const rule of rules) {
       if (name.includes(rule.term)) {
@@ -110,22 +145,33 @@ export function selectBestHumanVoice(voices, dialect = "en-IN") {
     }
 
     if (isHinglish) {
-      if (lang === "hi-in") score += 480;
-      else if (lang === "en-in") score += 420;
-      else if (lang === "en-gb" || lang === "en-us") score += 40;
-      else score += 10;
+      if (isNaturalOrCloud) {
+        if (lang === "hi-in") score += 920;
+        else if (lang === "en-in" || name.includes("india")) score += 860;
+        else if (lang === "en-gb" || lang === "en-us") score += 500;
+        else score += 200;
+      } else {
+        if (lang === "hi-in") score += 260;
+        else if (lang === "en-in") score += 220;
+        else score += 40;
+      }
     } else {
-      // Strictly prefer natural/neural Indian English (en-IN) first; fall back to en-GB / en-US natural voices only if unavailable
+      // Strictly prefer natural/neural voices so smooth cloud English beats robotic offline SAPI5 voices
       const isIndianEnglish = lang === "en-in" || name.includes("india");
-      const isNeuralOrOnline =
-        name.includes("natural") || name.includes("online") || name.includes("neural");
-      if (isIndianEnglish) score += isNeuralOrOnline ? 660 : 500;
-      else if (lang === "en-gb") score += 60;
-      else if (lang === "en-us") score += 55;
-      else score += 10;
+      if (isNaturalOrCloud) {
+        if (isIndianEnglish) score += 920;
+        else if (lang === "en-gb") score += 740;
+        else if (lang === "en-us") score += 700;
+        else score += 520;
+      } else {
+        if (isIndianEnglish) score += 280;
+        else if (lang === "en-gb") score += 160;
+        else if (lang === "en-us") score += 140;
+        else score += 60;
+      }
     }
 
-    if (voice.localService === false) score += 12;
+    if (voice.localService === false) score += 25;
     if (voice.default) score += 4;
 
     if (score > bestScore) {
@@ -163,39 +209,49 @@ export function speakableShelterId(shelterId, dialect = "en-IN") {
  * @param {"en-IN"|"hi-IN-hinglish"} [dialect]
  * @returns {string}
  */
-export function normalizeForSpeech(text, dialect = "en-IN") {
+export function normalizeForSpeech(text, dialect = "hi-IN-hinglish") {
   const isHinglish = dialect === "hi-IN-hinglish";
   let normalized = String(text || "")
+    .replace(/\bRaatBasera\b/gi, "Raat Basera")
+    .replace(/\bDynamoDB\b/gi, "Dynamo DB")
     .replace(/\bSH-?0*(\d+)\b/gi, (_, n) => speakableShelterId(`SH-${n}`, dialect))
     .replace(/>\s*2h\b/gi, isHinglish ? "do ghante se zyada" : "over two hours")
     .replace(/<\s*2h\b/gi, isHinglish ? "do ghante ke andar" : "under two hours")
-    .replace(/\b2-?hr\b/gi, isHinglish ? "do ghante ka" : "two-hour")
+    .replace(/\b2-?hr\b/gi, isHinglish ? "do ghante ka" : "two hour")
+    .replace(/\btwelve-bed\b/gi, "twelve bed")
+    .replace(/\bfour-digit\b/gi, isHinglish ? "chaar digit" : "four digit")
+    .replace(/\brole-based\b/gi, "role based")
+    .replace(/\bround-trip\b/gi, "round trip")
+    .replace(/\bSame-Millisecond\b/gi, "Same Millisecond")
+    .replace(/\bOwn-Session\b/gi, "Own Session")
     .replace(/\b15s\b/gi, isHinglish ? "pandrah second" : "fifteen seconds")
     .replace(/\b15m\b/gi, isHinglish ? "pandrah minute" : "fifteen minutes")
     .replace(/\b4s\b/gi, isHinglish ? "chaar second" : "four seconds")
     .replace(/\bPOST\s*\/holds\b/gi, isHinglish ? "hold request" : "hold requests")
-    .replace(/\bPOST\s*\/checkin\b/gi, "warden check-in")
+    .replace(/\bPOST\s*\/checkin\b/gi, "warden check in")
     .replace(/\bGET\s*\/holds\b/gi, "active holds lookup")
     .replace(/\bGET\s*\/beds\b/gi, "bed grid lookup")
     .replace(/\bTransactWriteItems\b/gi, isHinglish ? "atomic database lock" : "atomic database transaction")
-    .replace(/\bRBAC\b/g, isHinglish ? "role-based access" : "role access")
+    .replace(/\bRBAC\b/g, isHinglish ? "role based access" : "role access")
     .replace(/\bJWTs?\b/g, isHinglish ? "secure session token" : "session token")
     .replace(/\b200\s*OK\b/gi, isHinglish ? "two hundred OK" : "two hundred success")
-    .replace(/\b409\b/g, isHinglish ? "char-sau-nau conflict" : "four-oh-nine")
-    .replace(/\b403\b/g, "four-oh-three forbidden")
-    .replace(/\bDelhi-NCR\b/g, "Delhi N C R")
+    .replace(/\bfour-oh-nine\b/gi, "four oh nine")
+    .replace(/\bfour-oh-three\b/gi, "four oh three")
+    .replace(/\b409\b/g, isHinglish ? "char sau nau conflict" : "four oh nine")
+    .replace(/\b403\b/g, "four oh three forbidden")
+    .replace(/\bchar-sau-nau\b/gi, "char sau nau")
+    .replace(/\bDelhi\s+N\s+C\s+R\b/g, "Delhi N-C-R")
+    .replace(/\bDelhi-NCR\b/g, "Delhi N-C-R")
     .replace(/\s*->\s*/g, isHinglish ? ", phir " : ", then ");
 
-  if (!isHinglish) {
-    normalized = normalized
-      .replace(/\s*[—–]\s*/g, ", ")
-      .replace(/\s+-\s+/g, ", ")
-      .replace(/\s*\/\s*/g, ", ")
-      .replace(/[[\]<>]/g, "")
-      .replace(/,\s*,+/g, ",")
-      .replace(/\s{2,}/g, " ")
-      .trim();
-  }
+  normalized = normalized
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/\s+-\s+/g, ", ")
+    .replace(/\s*\/\s*/g, ", ")
+    .replace(/[[\]<>]/g, "")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 
   return normalized;
 }
@@ -375,7 +431,7 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
         const step = normalizedSteps[idx];
         const isHinglish = dialect === "hi-IN-hinglish";
         const line = isHinglish ? step.spokenHinglish : step.spokenEn;
-        const sentences = isHinglish ? [line] : splitIntoSpokenSentences(line);
+        const sentences = splitIntoSpokenSentences(line);
 
         const speakSentence = (sentenceIdx) => {
           if (sessionRef.current !== sessionId) return;
@@ -391,8 +447,8 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
           } else {
             utterance.lang = isHinglish ? "hi-IN" : "en-IN";
           }
-          utterance.rate = isHinglish ? 0.96 : 1.12;
-          utterance.pitch = 1.0;
+          utterance.rate = isHinglish ? 1.04 : 1.16;
+          utterance.pitch = 1.02;
           utterance.volume = 1.0;
 
           utterance.onstart = () => {
@@ -436,7 +492,7 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
           return;
         }
 
-        if (dialect === "hi-IN-hinglish" && routeSlug && htmlAudioSupported) {
+        if (ENABLE_HINGLISH_MP3 && dialect === "hi-IN-hinglish" && routeSlug && htmlAudioSupported) {
           const mp3Path = `/audio/hinglish/${routeSlug}-step-${idx + 1}.mp3`;
           const audio = new Audio(mp3Path);
           audio.preload = "auto";

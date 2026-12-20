@@ -22,9 +22,28 @@ function MiniCotIcon() {
   );
 }
 
+function TopDownCotFallbackSvg() {
+  return (
+    <svg
+      className="rb-bed-topdown-svg"
+      viewBox="0 0 120 72"
+      width="120"
+      height="72"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="6" y="8" width="108" height="56" rx="8" fill="#E2E8F0" stroke="#334155" strokeWidth="2.5" />
+      <rect x="13" y="15" width="22" height="42" rx="5" fill="#1E293B" stroke="#0F172A" strokeWidth="1.5" />
+      <rect x="40" y="13" width="44" height="46" rx="4" fill="#334155" stroke="#0F172A" strokeWidth="1.5" />
+      <rect x="82" y="13" width="24" height="46" rx="4" fill="#D97706" stroke="#0F172A" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 /**
- * Editorial, tactile bed tile with zone-tinted accent rail, cot SVG, status pill,
- * GPU-composited hover/selected states, and one-shot transition flash on live polling updates.
+ * Editorial, tactile bed tile with zone-tinted accent rail, top-down bed visual
+ * (with graceful SVG fallback), status pill, GPU-composited hover/selected states,
+ * and one-shot transition flash on live polling updates.
  * @param {{
  *   bed: object,
  *   selected?: boolean,
@@ -46,6 +65,7 @@ export default function BedTile({
   const stateKey = selected ? "selected" : String(bed.status || "OCCUPIED").toLowerCase();
 
   const [flashing, setFlashing] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const mountedRef = useRef(false);
   const prevStateRef = useRef(`${bed.status}::${bed.hold_id || ""}`);
   const flashTimerRef = useRef(null);
@@ -120,6 +140,22 @@ export default function BedTile({
         <span className="rb-bed-id rb-tabular">{bed.label}</span>
         <MiniCotIcon />
       </div>
+      <div className="rb-bed-visual">
+        {imgFailed ? (
+          <TopDownCotFallbackSvg />
+        ) : (
+          <img
+            src="/visuals/rb-bed-top-blue.png"
+            alt=""
+            width="120"
+            height="72"
+            loading="lazy"
+            decoding="async"
+            className="rb-bed-topdown-img"
+            onError={() => setImgFailed(true)}
+          />
+        )}
+      </div>
       <div className="rb-bed-tray">
         <div className="rb-bed-meta-row">
           <span className={`rb-bed-status-pill rb-bed-status-pill--${stateKey}`}>
@@ -149,7 +185,7 @@ export default function BedTile({
     <button
       type="button"
       disabled={!clickable}
-      aria-pressed={clickable ? selected : undefined}
+      aria-pressed={selected ? true : clickable ? false : undefined}
       aria-label={ariaLabel}
       onClick={() => clickable && onToggle?.(bed.label)}
       className={tileClasses}

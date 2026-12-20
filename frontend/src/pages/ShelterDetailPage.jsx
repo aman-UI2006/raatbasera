@@ -514,15 +514,19 @@ export default function ShelterDetailPage() {
                     </span>
                   </div>
                   <div className="rb-bed-grid">
-                    {zoneBeds.map((bed) => (
-                      <BedTile
-                        key={bed.label}
-                        bed={bed}
-                        selected={selectedBeds.includes(bed.label)}
-                        disabled={!isVolunteer || isUnverified || submitting}
-                        onToggle={toggleBed}
-                      />
-                    ))}
+                    {zoneBeds.map((bed) => {
+                      const isBedSelected = selectedBeds.includes(bed.label);
+                      const maxReached = selectedBeds.length >= 3 && !isBedSelected;
+                      return (
+                        <BedTile
+                          key={bed.label}
+                          bed={bed}
+                          selected={isBedSelected}
+                          disabled={!isVolunteer || isUnverified || submitting || maxReached}
+                          onToggle={toggleBed}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
               );

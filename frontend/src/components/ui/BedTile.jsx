@@ -120,16 +120,18 @@ export default function BedTile({
         <span className="rb-bed-id rb-tabular">{bed.label}</span>
         <MiniCotIcon />
       </div>
-      <div className="rb-bed-meta-row">
-        <span className={`rb-bed-status-pill rb-bed-status-pill--${stateKey}`}>
-          <span
-            className={`rb-bed-pill-dot ${showPulseDot ? "rb-bed-pill-dot--pulse" : ""}`.trim()}
-            aria-hidden="true"
-          />
-          <span>{pillLabel}</span>
-        </span>
+      <div className="rb-bed-tray">
+        <div className="rb-bed-meta-row">
+          <span className={`rb-bed-status-pill rb-bed-status-pill--${stateKey}`}>
+            <span
+              className={`rb-bed-pill-dot ${showPulseDot ? "rb-bed-pill-dot--pulse" : ""}`.trim()}
+              aria-hidden="true"
+            />
+            <span>{pillLabel}</span>
+          </span>
+        </div>
+        <div className="rb-bed-sub rb-tabular">{subtext}</div>
       </div>
-      <div className="rb-bed-sub rb-tabular">{subtext}</div>
     </>
   );
 

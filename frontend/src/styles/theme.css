@@ -2119,6 +2119,12 @@ a:hover {
   color: var(--ink-primary);
 }
 
+.rb-unverified-guide-strip--info {
+  border: 1px solid var(--border-strong);
+  background: var(--frost-surface);
+  box-shadow: 2px 2px 0 var(--offset-shadow);
+}
+
 .rb-unverified-guide-top {
   display: flex;
   align-items: center;

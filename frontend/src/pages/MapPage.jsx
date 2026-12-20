@@ -86,6 +86,7 @@ export default function MapPage() {
   const [selectedShelterId, setSelectedShelterId] = useState(null);
   const [dispatchCollapsed, setDispatchCollapsed] = useState(false);
   const [unverifiedBannerDismissed, setUnverifiedBannerDismissed] = useState(false);
+  const [guideManualIdx, setGuideManualIdx] = useState(0);
 
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -230,15 +231,33 @@ export default function MapPage() {
         hinglishText:
           "RaatBasera dispatch map mein aapka swagat hai. Yahan Delhi N C R ke shelters ka live status—Verified green mein, Unverified amber mein, ya Full—aur moving patrol vans dikhte hain.",
       },
-      {
-        caption:
-          "(b) Why Unverified: Shelters turn Unverified after >2h without a Warden heartbeat, blocking new holds.",
-        spokenText:
-          "Right now, all shelters are marked Unverified because no Warden capacity heartbeat has arrived in more than two hours. This safety check prevents vans from locking beds at stale locations.",
-        hinglishText:
-          "Abhi sabhi shelters Unverified hain kyunki do ghante se zyada ho gaye aur Warden ka heartbeat nahi aaya. Isse koi bhi van band ya stale shelter par bed lock nahi karegi.",
-      },
-      isWarden || authMode === "sandbox"
+      verifiedCount > 0
+        ? {
+            caption:
+              "(b) Freshness Check: Verified shelters (<2h heartbeat) accept bed holds; >2h stale shelters stay Unverified.",
+            spokenText:
+              "Shelters with a Warden heartbeat within two hours stay Verified in green and accept bed holds. Any shelter past two hours becomes Unverified so vans never arrive to locked doors.",
+            hinglishText:
+              "Jin shelters ka do ghante ke andar Warden heartbeat aaya hai woh green Verified hain aur holds le sakte hain. Do ghante se purane shelters Unverified rehte hain.",
+          }
+        : {
+            caption:
+              "(b) Why Unverified: Shelters turn Unverified after >2h without a Warden heartbeat, blocking new holds.",
+            spokenText:
+              "Right now, all shelters are marked Unverified because no Warden capacity heartbeat has arrived in more than two hours. This safety check prevents vans from locking beds at stale locations.",
+            hinglishText:
+              "Abhi sabhi shelters Unverified hain kyunki do ghante se zyada ho gaye aur Warden ka heartbeat nahi aaya. Isse koi bhi van band ya stale shelter par bed lock nahi karegi.",
+          },
+      verifiedCount > 0
+        ? {
+            caption:
+              "(c) Next Step: Click any simulated van or Verified shelter card to inspect its 12-bed grid and place a hold.",
+            spokenText:
+              "Click any moving patrol van on the map to route to its nearest shelter, or click a Verified shelter card to inspect its twelve-bed grid and lock beds atomically.",
+            hinglishText:
+              "Map par kisi bhi patrol van par click karein taaki uska sabse paas wala shelter dikhe, ya kisi Verified shelter par click karke barah-bed grid mein bed book karein.",
+          }
+        : isWarden || authMode === "sandbox"
         ? {
             caption:
               "(c) Next Step: Open Warden Console as a Warden (or switch to Warden sandbox) and tap Confirm Open (2-Hr Heartbeat).",
@@ -256,7 +275,7 @@ export default function MapPage() {
               "Live account par holds chalu karne ke liye authorised shelter Warden ko apne console se do ghante ka heartbeat confirm karna hoga.",
           },
     ],
-    [authMode, isWarden]
+    [authMode, isWarden, verifiedCount]
   );
 
   const {
@@ -270,13 +289,10 @@ export default function MapPage() {
   } = useGuideSpeech(guideSteps, { routeSlug: "map" });
 
   useEffect(() => {
-    if (verifiedCount > 0) {
-      setUnverifiedBannerDismissed(false);
-    }
-    if (!allSheltersUnverified) {
+    if (isLiveUnlinked || unverifiedBannerDismissed) {
       stopGuideSpeech();
     }
-  }, [allSheltersUnverified, stopGuideSpeech, verifiedCount]);
+  }, [isLiveUnlinked, stopGuideSpeech, unverifiedBannerDismissed]);
 
   const nearestVerified = useMemo(
     () =>
@@ -1047,27 +1063,52 @@ export default function MapPage() {
           </div>
         )}
 
-        {allSheltersUnverified && !unverifiedBannerDismissed && (
-          <div className="rb-unverified-guide-strip" role="status" aria-label="Unverified shelter guidance">
+        {!isLiveUnlinked && !unverifiedBannerDismissed && (
+          <div
+            className={`rb-unverified-guide-strip ${
+              allSheltersUnverified ? "" : "rb-unverified-guide-strip--info"
+            }`.trim()}
+            role="status"
+            aria-label={allSheltersUnverified ? "Unverified shelter guidance" : "Dispatch map guide"}
+          >
             <div className="rb-unverified-guide-top">
               <div>
-                <div className="rb-banner-title">
-                  All shelters are currently unverified (&gt;2h heartbeat). Verify one in Warden Console to test atomic bed holds.
+                <div className="rb-row" style={{ gap: "8px", flexWrap: "wrap" }}>
+                  <span className="rb-banner-title">
+                    {allSheltersUnverified
+                      ? "All shelters are currently unverified (>2h heartbeat). Verify one in Warden Console to test atomic bed holds."
+                      : verifiedCount > 0
+                      ? `Delhi-NCR Dispatch Map Guide · ${verifiedCount}/${rankedShelters.length} Verified Shelters Ready`
+                      : "Delhi-NCR Dispatch Map Guide"}
+                  </span>
+                  <span className="rb-page-guide-step rb-mono rb-tabular">
+                    Step {(guideCaptionIdx !== null ? guideCaptionIdx : guideManualIdx) + 1}/{guideSteps.length}
+                  </span>
                 </div>
                 <div className="rb-voice-caption-line" aria-live="polite">
                   {guideCaptionIdx !== null
                     ? guideSteps[guideCaptionIdx]?.caption
-                    : guideSteps[0]?.caption}
+                    : guideSteps[guideManualIdx]?.caption}
                 </div>
               </div>
               <div className="rb-unverified-guide-actions">
+                <Button
+                  size="sm"
+                  aria-label="Next map guide tip"
+                  onClick={() => {
+                    stopGuideSpeech();
+                    setGuideManualIdx((prev) => (prev + 1) % guideSteps.length);
+                  }}
+                >
+                  Next Tip
+                </Button>
                 <ListenGuideButton
                   isSpeaking={isSpeakingGuide}
                   speechSupported={speechSupported}
                   dialect={dialect}
                   onDialectChange={setDialect}
                   onToggle={() => toggleGuideSpeech(0)}
-                  ariaLabel="Listen to unverified shelters map guide"
+                  ariaLabel="Listen to dispatch map guide"
                 />
                 {isWarden ? (
                   <Link
@@ -1078,30 +1119,32 @@ export default function MapPage() {
                   >
                     Open Warden Console →
                   </Link>
-                ) : authMode === "sandbox" ? (
-                  <Link
-                    className="rb-btn rb-btn-sm rb-btn-primary"
-                    to="/login"
-                    onClick={stopGuideSpeech}
-                  >
-                    Sign in as Warden →
-                  </Link>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => {
-                      stopGuideSpeech();
-                      signOut();
-                      navigate("/login", { replace: true });
-                    }}
-                  >
-                    Sign in as Warden →
-                  </Button>
-                )}
+                ) : allSheltersUnverified ? (
+                  authMode === "sandbox" ? (
+                    <Link
+                      className="rb-btn rb-btn-sm rb-btn-primary"
+                      to="/login"
+                      onClick={stopGuideSpeech}
+                    >
+                      Sign in as Warden →
+                    </Link>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        stopGuideSpeech();
+                        signOut();
+                        navigate("/login", { replace: true });
+                      }}
+                    >
+                      Sign in as Warden →
+                    </Button>
+                  )
+                ) : null}
                 <Button
                   size="sm"
-                  aria-label="Dismiss unverified shelters notice"
+                  aria-label="Dismiss map guide"
                   onClick={() => {
                     stopGuideSpeech();
                     setUnverifiedBannerDismissed(true);

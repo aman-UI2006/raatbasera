@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-const STEP_PAUSE_MS = 320;
+const STEP_PAUSE_MS = 280;
 const DIALECT_STORAGE_KEY = "raatbasera_guide_dialect_v1";
 
 const AVOIDED_VOICE_TERMS = ["espeak", "festival", "mbrola", "pico", "rhvoice"];
 
 const EN_IN_VOICE_RULES = [
-  { term: "neerja", score: 130 },
-  { term: "prabhat", score: 120 },
-  { term: "rishi", score: 118 },
-  { term: "veena", score: 118 },
-  { term: "lekha", score: 112 },
+  { term: "microsoft neerja online (natural)", score: 260 },
+  { term: "google english india", score: 250 },
+  { term: "neerja", score: 220 },
+  { term: "rishi", score: 210 },
+  { term: "veena", score: 210 },
+  { term: "prabhat", score: 205 },
+  { term: "lekha", score: 200 },
+  { term: "heera", score: 190 },
+  { term: "ravi", score: 190 },
   { term: "online (natural)", score: 110 },
   { term: "natural", score: 95 },
   { term: "neural", score: 90 },
@@ -105,15 +109,16 @@ export function selectBestHumanVoice(voices, dialect = "en-IN") {
     }
 
     if (isHinglish) {
-      if (lang === "hi-in") score += 48;
-      else if (lang === "en-in") score += 42;
-      else if (lang === "en-us" || lang === "en-gb") score += 12;
-      else score += 4;
+      if (lang === "hi-in") score += 480;
+      else if (lang === "en-in") score += 420;
+      else if (lang === "en-gb" || lang === "en-us") score += 40;
+      else score += 10;
     } else {
-      if (lang === "en-in") score += 45;
-      else if (lang === "en-us") score += 24;
-      else if (lang === "en-gb") score += 20;
-      else score += 6;
+      // Strictly prefer Indian English (en-IN) first; fall back to en-GB / en-US natural voices only if unavailable
+      if (lang === "en-in" || name.includes("india")) score += 500;
+      else if (lang === "en-gb") score += 60;
+      else if (lang === "en-us") score += 55;
+      else score += 10;
     }
 
     if (voice.localService === false) score += 12;
@@ -349,8 +354,8 @@ export function useGuideSpeech(steps = [], { routeSlug = "" } = {}) {
         } else {
           utterance.lang = dialect === "hi-IN-hinglish" ? "hi-IN" : "en-IN";
         }
-        utterance.rate = 0.96;
-        utterance.pitch = 1.0;
+        utterance.rate = dialect === "hi-IN-hinglish" ? 0.96 : 1.05;
+        utterance.pitch = dialect === "hi-IN-hinglish" ? 1.0 : 1.02;
         utterance.volume = 1.0;
 
         utterance.onstart = () => {
